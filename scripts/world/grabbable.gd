@@ -1,16 +1,21 @@
 class_name Grabbable
 extends Node3D
-## Objeto que o jogador pega e solta com E (Fase 2). Ex.: saco de ração no quintal.
+## Algo que o jogador carrega nos braços e solta com E (Fase 2): os galos.
 ## Fica no chão com um Interactable ("Pegar ..."). Ao pegar, vai para a frente do
 ## corpo do jogador e acompanha os pulinhos dele; ao soltar, cai na frente dele.
+## O visual é o nó filho "Visual" (ex.: o galo). Itens não se carregam: vão para o Bolso.
 
 ## Emitido quando o jogador pega (carrier = Player) ou solta (carrier = null).
 signal carried_changed(item: Grabbable, carrier: Node3D)
 
 ## Nome que aparece nos textos: "E: Pegar <display_name>".
-@export var display_name: String = "Saco de Ração"
+@export var display_name: String = "Galo"
+## Texto do "E: ..." no chão. Vazio = "Pegar <display_name>".
+@export var prompt_text: String = ""
+## Ação do Interactable (o mundo usa &"steal" para os galos dos vizinhos).
+@export var action: StringName = &"grab"
 ## Onde fica preso no corpo do jogador enquanto ele carrega (frente do peito).
-@export var carry_offset: Vector3 = Vector3(0.0, 0.42, 0.4)
+@export var carry_offset: Vector3 = Vector3(0.0, 0.34, 0.42)
 ## Distância à frente do jogador onde o objeto cai ao soltar.
 @export var drop_distance: float = 0.75
 ## Altura de queda (s) até o chão ao soltar.
@@ -26,8 +31,8 @@ var _tween: Tween
 func _ready() -> void:
 	pickup = Interactable.new()
 	pickup.name = "Pickup"
-	pickup.prompt = "Pegar %s" % display_name
-	pickup.action = &"grab"
+	pickup.prompt = prompt_text if prompt_text != "" else "Pegar %s" % display_name
+	pickup.action = action
 	pickup.available = true
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
@@ -36,8 +41,6 @@ func _ready() -> void:
 	shape.position = Vector3(0, 0.3, 0)
 	pickup.add_child(shape)
 	add_child(pickup)
-	if not has_node("Visual"):
-		_build_sack()
 
 
 func is_carried() -> bool:
@@ -105,30 +108,27 @@ func _floor_height(world: Node3D, at: Vector3, fallback: float) -> float:
 	return hit.position.y if hit else fallback
 
 
-# --- Visual: saco de ração voxel -------------------------------------------
+## Troca o texto do "E: ..." (ex.: galo roubado que já é seu vira "Pegar Índio").
+func set_prompt(text: String, new_action: StringName = &"grab") -> void:
+	prompt_text = text
+	action = new_action
+	if pickup:
+		pickup.prompt = text
+		pickup.action = new_action
 
-func _build_sack() -> void:
-	var cloth := Color("d9c79a")
-	var dark := Color("b8a272")
-	var parts := [
-		# centro, tamanho, cor
-		[Vector3(0, 0.22, 0), Vector3(0.46, 0.44, 0.3), cloth],
-		[Vector3(0, 0.47, 0), Vector3(0.36, 0.08, 0.22), dark],       # boca amarrada
-		[Vector3(0, 0.54, 0), Vector3(0.12, 0.08, 0.1), Color("8a6a3a")],  # nó
-		[Vector3(0, 0.24, 0.152), Vector3(0.26, 0.16, 0.01), Color("e8b33a")],  # etiqueta de milho
-		[Vector3(0, 0.24, 0.158), Vector3(0.1, 0.1, 0.01), Color("6a9a3a")],
-	]
-	var visual := Node3D.new()
-	visual.name = "Visual"
-	add_child(visual)
-	for p in parts:
-		var mi := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = p[1]
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = p[2]
-		mat.roughness = 0.95
-		mesh.material = mat
-		mi.mesh = mesh
-		mi.position = p[0]
-		visual.add_child(mi)
+
+## Solta direto num lugar (sem queda), ex.: o galo roubado indo para o cercadinho.
+func place(world: Node3D, at: Vector3) -> void:
+	if _tween:
+		_tween.kill()
+	var was_carried := carrier != null
+	carrier = null
+	if get_parent():
+		get_parent().remove_child(self)
+	world.add_child(self)
+	global_position = at
+	scale = Vector3.ONE
+	pickup.monitorable = true
+	pickup.monitoring = true
+	if was_carried:
+		carried_changed.emit(self, null)

@@ -42,6 +42,8 @@ var carrying: Grabbable
 ## Quem decide o que acontece ao soltar (ex.: o mundo guarda a ração no galinheiro).
 ## Recebe o Grabbable e retorna true se cuidou dele; senão, ele cai na frente do jogador.
 var drop_handler: Callable
+## Quem decide se dá para pegar (ex.: galinheiro cheio impede roubar). Recebe o Grabbable.
+var grab_filter: Callable
 var _nearby: Array[Interactable] = []
 var _rotating_camera := false
 
@@ -97,6 +99,8 @@ func use_grab() -> void:
 
 func pick_up(item: Grabbable) -> void:
 	if carrying or item.is_carried():
+		return
+	if grab_filter.is_valid() and not grab_filter.call(item):
 		return
 	_nearby.erase(item.pickup)
 	item.grab(self, body)

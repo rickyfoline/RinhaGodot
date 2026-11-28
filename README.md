@@ -145,7 +145,7 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - Cena principal: `ui/main_menu.tscn` com **Continuar** (só aparece com save), **Iniciar**, **Opções** e **Sair**. Fundo 3D com os personagens e um galo.
 - **Iniciar** → escolha de personagem (`ui/character_select.tscn`): um card por `CharacterOption` em `data/characters/*.tres`, com intro curta (Voltar / Começar).
   - **Herdeiro** (`heir.tres`): R$50, reputação 5, o galo Carijó e 3 rações.
-  - **Zé Ninguém** (`nobody.tres`): R$0, reputação 0, 1 ração e nenhum galo. No Bairro, 3 vizinhos têm galo solto no quintal: chegue perto e aperte **E** para roubar (Dona Cida e Seu Tonho: Caipira, reputação −3; Juvenal: Lutador, reputação −6). Dá para roubar enquanto houver baia livre no galinheiro.
+  - **Zé Ninguém** (`nobody.tres`): R$0, reputação 0, 1 ração e nenhum galo. No Bairro, 3 vizinhos têm galo solto no quintal: chegue perto, aperte **E** para pegar o galo no colo e leve até o galinheiro para roubar (Dona Cida e Seu Tonho: Caipira, reputação −3; Juvenal: Lutador, reputação −6). Dá para roubar enquanto houver baia livre no galinheiro.
 - **Pausa** (Esc ou P, no mundo e na luta): Retomar, Opções e Sair para o menu (salva; luta em andamento devolve a aposta). Não abre por cima do galinheiro e da loja, onde o Esc fecha a tela.
 - **Opções**: volume de Música e Efeitos (buses de áudio em `default_bus_layout.tres`), tela cheia e resolução. Ficam em `user://settings.cfg` (autoload `Settings`).
 - **Save** automático (`user://save_01.json`): ao começar, ao chegar no mundo, depois das lutas, ao fechar galinheiro e loja, ao roubar e ao sair para o menu. **Continuar** volta ao mesmo estado, no quintal.
@@ -170,9 +170,10 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - A pelagem fica em `RoosterData.coat_id`: sorteada em `create_random`, herdada no ovo (`breed`: 45% de cada pai, 10% de pelagem nova) e salva no save. Galo sem pelagem aparece com as cores da espécie.
 - Teste: `godot --headless --path . --script res://tests/test_coats.gd` deve imprimir `COATS_OK`.
 
-## Fase 2 — Pegar e soltar
+## Fase 2 — Pegar e carregar galos
 
-- `Grabbable` (`scripts/world/grabbable.gd`): objeto com um `Interactable` "Pegar …". **E** pega (vai para a frente do peito e acompanha os pulinhos do personagem, braços esticados para a frente) e **E** de novo solta (cai na frente do jogador, procurando o chão com um raio).
-- No quintal há um **Saco de Ração**. Solto perto da porta do galinheiro, vira **+3 Ração de Milho** no Bolso (1 vez por jogo, salvo em `feed_sack_stored`). Solto em outro lugar, só cai no chão.
+- **Itens vão direto para o Bolso.** No quintal há um Saco de Ração: **E** põe +3 Ração de Milho no Bolso (1 vez por jogo, salvo em `feed_sack_stored`).
+- **Galos são carregados no colo.** `Grabbable` (`scripts/world/grabbable.gd`): **E** pega o galo (vai para a frente do peito, braços esticados, acompanha os pulinhos) e **E** de novo solta (cai na frente do jogador). Os seus galos ficam soltos no cercadinho do galinheiro.
+- **Roubar = levar para casa.** E no galo do vizinho pega ele no colo (precisa de baia livre). O roubo só conta ao soltar o galo na porta do galinheiro ("E: Guardar … no galinheiro"): aí ele entra numa baia e a reputação cai. Solto no caminho, ele fica no chão; saindo do mundo sem guardar, volta para o vizinho.
 - Carregando, o jogador anda a 85% da velocidade e não corre.
 - Teste: `godot --headless --path . --script res://tests/test_grab.gd` deve imprimir `PEGAR_OK`.

@@ -17,6 +17,18 @@ func _check(ok: bool, what: String) -> void:
 		_failures += 1
 
 
+## Roubar = pegar o galo do vizinho no colo e soltar na porta do galinheiro.
+func _steal(hub: Hub, item: Interactable) -> void:
+	var grabbable: Grabbable = item.get_meta("grabbable")
+	hub.player.pick_up(grabbable)
+	await _frames(1)
+	if hub.player.carrying == grabbable:
+		hub.player.global_position = Hub.COOP_DROP_POINT + Vector3(1.0, 0.1, 0)
+		await _frames(1)
+		hub.player.drop_carried()
+	await _frames(2)
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
@@ -110,16 +122,13 @@ func _run() -> void:
 	for item in steals:
 		if item != juvenal:
 			others.append(item)
-	juvenal.interact(hub.player)
-	await _frames(2)
+	await _steal(hub, juvenal)
 	_check(gs.owned_roosters.size() == 1 and gs.owned_roosters[0].nickname == "Índio", "roubou o Índio do Juvenal")
 	_check(gs.reputation == -6 and gs.stolen_from.has("Juvenal"), "roubo tira 6 de reputação")
 	_check(gs.owned_roosters[0].origin == RoosterData.Origin.STOLEN and not gs.owned_roosters[0].abilities.is_empty(), "galo roubado tem habilidades e origem 'roubado'")
-	others[0].interact(hub.player)
-	await _frames(2)
+	await _steal(hub, others[0])
 	_check(gs.owned_roosters.size() == 2 and gs.reputation == -9, "rouba o segundo galo (2 baias), reputação −3")
-	others[1].interact(hub.player)
-	await _frames(2)
+	await _steal(hub, others[1])
 	_check(gs.owned_roosters.size() == 2 and hub.hud.toast_text().contains("cheio"), "com as 2 baias cheias não rouba o terceiro")
 
 	# --- Pausa ---

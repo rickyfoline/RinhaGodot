@@ -45,10 +45,12 @@ var coop_screen: CoopScreen
 var shop_screen: ShopScreen
 ## Mercado Negro aberto (null = fechado).
 var market_screen: MarketScreen
-## Saco de ração do quintal (Fase 2: pegar e soltar). null depois de guardado.
-var feed_sack: Grabbable
+## Saco de ração do quintal: E põe as rações no Bolso (1 vez por jogo). null depois de pego.
+var feed_sack: Interactable
+## Galos que dá para carregar no colo (os do jogador e os dos vizinhos).
+var carriable_roosters: Array[Grabbable] = []
 
-## Onde soltar o saco para guardar no galinheiro, e quantas rações ele vale.
+## Onde soltar o galo roubado para guardar no galinheiro.
 const COOP_DROP_POINT := Vector3(-4.2, 0, 22.5)
 const COOP_DROP_RADIUS := 2.6
 const FEED_SACK_ITEM := &"feed_corn"
@@ -72,6 +74,7 @@ func _ready() -> void:
 	_place_player()
 	player.interactable_changed.connect(hud.show_prompt)
 	player.drop_handler = _on_player_drop
+	player.grab_filter = _can_grab
 	player.carried_changed.connect(func(_item: Grabbable) -> void: _refresh_carry_prompt())
 	hud.refresh(_game_state(), farm_arena)
 	var money_hud := get_node_or_null("/root/MoneyHud")
@@ -95,31 +98,80 @@ func is_near_coop_drop(pos: Vector3) -> bool:
 
 func _refresh_carry_prompt() -> void:
 	var text := ""
-	if player.carrying:
-		if player.carrying == feed_sack and is_near_coop_drop(player.global_position):
-			text = "E: Guardar no galinheiro (+%d Ração de Milho)" % FEED_SACK_AMOUNT
+	var item := player.carrying
+	if item:
+		if item.has_meta("steal_owner") and is_near_coop_drop(player.global_position):
+			text = "E: Guardar %s no galinheiro" % item.display_name
 		else:
-			text = "E: Soltar %s" % player.carrying.display_name
+			text = "E: Soltar %s" % item.display_name
 	if text != hud.carry_text:
 		hud.carry_text = text
 		hud.show_prompt(player._target)
 
 
-## Soltar o saco perto do galinheiro guarda as rações no Bolso; longe, ele só cai no chão.
-func _on_player_drop(item: Grabbable) -> bool:
-	if item != feed_sack or not is_near_coop_drop(player.global_position):
-		return false
+## Roubar (pegar o galo do vizinho) só com baia livre no galinheiro.
+func _can_grab(item: Grabbable) -> bool:
+	if not item.has_meta("steal_owner"):
+		return true
 	var gs := _game_state()
-	if gs == null or not gs.add_item(FEED_SACK_ITEM, FEED_SACK_AMOUNT):
-		hud.toast("Bolso cheio: não dá para guardar a ração.")
+	if gs and not gs.has_free_slot():
+		hud.toast("O galinheiro está cheio (%d baias). Venda um galo no Mercado Negro antes." % gs.coop_slots)
 		return false
-	gs.feed_sack_stored = true
-	item.queue_free()
-	feed_sack = null
-	hud.toast("Ração guardada: +%d Ração de Milho" % FEED_SACK_AMOUNT)
+	hud.toast("Você pegou %s de %s! Leve ele ao galinheiro." % [item.display_name, item.get_meta("steal_owner")])
+	return true
+
+
+## Soltar o galo roubado perto do galinheiro completa o roubo; longe, ele só cai no chão.
+func _on_player_drop(item: Grabbable) -> bool:
+	if not item.has_meta("steal_owner") or not is_near_coop_drop(player.global_position):
+		return false
+	return _store_stolen_rooster(item)
+
+
+## O galo roubado entra numa baia: custa reputação e o vizinho não tem mais galo.
+func _store_stolen_rooster(item: Grabbable) -> bool:
+	var gs := _game_state()
+	if gs == null:
+		return false
+	if not gs.has_free_slot():
+		hud.toast("O galinheiro está cheio (%d baias). Venda um galo no Mercado Negro antes." % gs.coop_slots)
+		return false
+	var owner_name: String = item.get_meta("steal_owner")
+	var info: Array = NEIGHBOR_ROOSTERS[owner_name]
+	var data: RoosterData = item.get_meta("data")
+	gs.add_rooster(data)
+	gs.stolen_from.append(owner_name)
+	gs.reputation -= int(info[2])
+	item.remove_meta("steal_owner")
+	interactables.erase(item.pickup)
+	# Agora é seu: fica no cercadinho do galinheiro, e dá para pegar no colo de novo.
+	item.place(self, _yard_rooster_spot(gs.owned_roosters.size() - 1))
+	item.set_prompt("Pegar %s" % data.nickname)
+	hud.toast("%s agora é seu! Reputação −%d." % [data.nickname, info[2]])
 	hud.refresh(gs, farm_arena)
 	_autosave()
 	return true
+
+
+## Pega o saco de ração do quintal: as rações vão direto para o Bolso.
+func _take_feed_sack() -> void:
+	var gs := _game_state()
+	if gs == null or feed_sack == null:
+		return
+	if not gs.add_item(FEED_SACK_ITEM, FEED_SACK_AMOUNT):
+		hud.toast("Bolso cheio: não dá para pegar a ração.")
+		return
+	gs.feed_sack_stored = true
+	var node: Node3D = feed_sack.get_meta("visual")
+	if is_instance_valid(node):
+		node.queue_free()
+	interactables.erase(feed_sack)
+	feed_sack.queue_free()
+	feed_sack = null
+	hud.show_prompt(null)
+	hud.toast("+%d Ração de Milho no Bolso" % FEED_SACK_AMOUNT)
+	hud.refresh(gs, farm_arena)
+	_autosave()
 
 
 func _game_state() -> Node:
@@ -161,8 +213,8 @@ func _on_used(item: Interactable) -> void:
 			open_shop(farm_store)
 		&"black_market":
 			open_market()
-		&"steal":
-			_steal_rooster(item)
+		&"feed_sack":
+			_take_feed_sack()
 		_:
 			hud.toast("%s: em breve!" % item.prompt)
 
@@ -438,47 +490,20 @@ const NEIGHBOR_ROOSTERS := {
 }
 
 
-## Galo solto no quintal do vizinho, com a interação de roubo.
+## Galo solto no quintal do vizinho: roubar = pegar no colo e levar ao galinheiro.
 func _neighbor_rooster(pos: Vector3, owner_name: String) -> void:
 	var gs := _game_state()
 	if not NEIGHBOR_ROOSTERS.has(owner_name) or (gs and gs.stolen_from.has(owner_name)):
 		return
 	var info: Array = NEIGHBOR_ROOSTERS[owner_name]
-	var rooster: Node3D = load("res://scenes/roosters/rooster.tscn").instantiate()
-	rooster.position = pos
-	rooster.rotation.y = _rng.randf_range(-PI, PI)
-	add_child(rooster)
 	# O mesmo RoosterData é o que o jogador leva ao roubar (atributos e visual iguais).
 	var data := RoosterData.create_random(load(info[0]), info[1], _rng, RoosterData.Origin.STOLEN)
-	rooster.setup(data)
-	var item := _add_interactable(pos, "Roubar o galo de %s (reputação −%d)" % [owner_name, info[2]], &"steal", true, 1.2)
-	item.set_meta("owner", owner_name)
-	item.set_meta("rooster", rooster)
-	item.set_meta("data", data)
-
-
-## Rouba o galo de um vizinho (Zé Ninguém começa assim). Precisa de baia livre e custa reputação.
-func _steal_rooster(item: Interactable) -> void:
-	var gs := _game_state()
-	if gs == null:
-		return
-	if not gs.has_free_slot():
-		hud.toast("O galinheiro está cheio (%d baias). Venda um galo no Mercado Negro antes." % gs.coop_slots)
-		return
-	var owner_name: String = item.get_meta("owner")
-	var info: Array = NEIGHBOR_ROOSTERS[owner_name]
-	var data: RoosterData = item.get_meta("data")
-	gs.add_rooster(data)
-	gs.stolen_from.append(owner_name)
-	gs.reputation -= int(info[2])
-	var node: Node3D = item.get_meta("rooster")
-	if is_instance_valid(node):
-		node.queue_free()
-	interactables.erase(item)
-	item.queue_free()
-	hud.toast("Você roubou %s de %s! Reputação −%d. Leve ele ao galinheiro." % [data.nickname, owner_name, info[2]])
-	hud.refresh(gs, farm_arena)
-	_autosave()
+	var item := _carriable_rooster(data, "Roubar o galo de %s (reputação −%d)" % [owner_name, info[2]], &"steal")
+	item.position = pos
+	item.set_meta("steal_owner", owner_name)
+	item.pickup.set_meta("owner", owner_name)
+	item.pickup.set_meta("grabbable", item)
+	interactables.append(item.pickup)
 
 
 func _autosave() -> void:
@@ -532,36 +557,74 @@ func _build_yard() -> void:
 	_place_feed_sack()
 
 
-## Saco de ração solto no quintal, para pegar e levar ao galinheiro (1 vez por jogo).
+## Saco de ração no quintal: E põe as rações no Bolso (1 vez por jogo).
 func _place_feed_sack() -> void:
 	var gs := _game_state()
 	if gs and gs.feed_sack_stored:
 		return
-	feed_sack = Grabbable.new()
-	feed_sack.name = "FeedSack"
-	feed_sack.display_name = "Saco de Ração"
-	feed_sack.position = Vector3(3.5, 0, 23.0)
-	feed_sack.rotation.y = 0.4
-	add_child(feed_sack)
+	var pos := Vector3(3.5, 0, 23.0)
+	var visual := Node3D.new()
+	visual.name = "FeedSack"
+	visual.position = pos
+	visual.rotation.y = 0.4
+	add_child(visual)
+	var cloth := Color("d9c79a")
+	for p in [
+		[Vector3(0, 0.22, 0), Vector3(0.46, 0.44, 0.3), cloth],
+		[Vector3(0, 0.47, 0), Vector3(0.36, 0.08, 0.22), Color("b8a272")],  # boca amarrada
+		[Vector3(0, 0.54, 0), Vector3(0.12, 0.08, 0.1), Color("8a6a3a")],  # nó
+		[Vector3(0, 0.24, 0.152), Vector3(0.26, 0.16, 0.01), Color("e8b33a")],  # etiqueta de milho
+		[Vector3(0, 0.24, 0.158), Vector3(0.1, 0.1, 0.01), Color("6a9a3a")],
+	]:
+		var mi := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = p[1]
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = p[2]
+		mat.roughness = 0.95
+		mesh.material = mat
+		mi.mesh = mesh
+		mi.position = p[0]
+		visual.add_child(mi)
+	feed_sack = _add_interactable(pos + Vector3(0, -0.5, 0), "Pegar Saco de Ração (+%d Ração de Milho)" % FEED_SACK_AMOUNT, &"feed_sack", true, 1.1)
+	feed_sack.set_meta("visual", visual)
 
 
-## Coloca os galos do jogador soltos no quintal (só visual).
+## Coloca os galos do jogador soltos no cercadinho do galinheiro. Dá para pegar no colo.
 func _show_yard_roosters() -> void:
 	var gs := _game_state()
 	if gs == null:
 		return
-	var rooster_scene: PackedScene = load("res://scenes/roosters/rooster.tscn")
 	var i := 0
 	for data: RoosterData in gs.owned_roosters:
-		var rooster: Node3D = rooster_scene.instantiate()
-		rooster.position = Vector3(-8.0 + (i % 3) * 1.1, 0.0, 19.9 + (i / 3) * 0.9)
-		rooster.rotation.y = _rng.randf_range(-PI, PI)
-		add_child(rooster)
-		if rooster.has_method("setup"):
-			rooster.setup(data)
+		var item := _carriable_rooster(data, "Pegar %s" % data.nickname, &"grab")
+		item.position = _yard_rooster_spot(i)
 		i += 1
 		if i >= 5:
 			break
+
+
+func _yard_rooster_spot(i: int) -> Vector3:
+	return Vector3(-8.0 + (i % 3) * 1.1, 0.0, 19.9 + (i / 3) * 0.9)
+
+
+## Galo que dá para carregar: um Grabbable com o galo (Rooster) como visual.
+func _carriable_rooster(data: RoosterData, prompt: String, action: StringName) -> Grabbable:
+	var item := Grabbable.new()
+	item.display_name = data.nickname
+	item.prompt_text = prompt
+	item.action = action
+	item.carry_offset = Vector3(0.0, 0.34, 0.42)
+	item.rotation.y = _rng.randf_range(-PI, PI)
+	var rooster: Node3D = load("res://scenes/roosters/rooster.tscn").instantiate()
+	rooster.name = "Visual"
+	item.add_child(rooster)
+	add_child(item)
+	if rooster.has_method("setup"):
+		rooster.setup(data)
+	item.set_meta("data", data)
+	carriable_roosters.append(item)
+	return item
 
 
 func _build_neighborhood() -> void:
