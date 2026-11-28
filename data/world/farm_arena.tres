@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ArenaData" format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/opponent_profile.gd" id="1_5ia8r"]
+[ext_resource type="Resource" path="res://data/opponents/ze_do_brejo.tres" id="2_kqivg"]
+[ext_resource type="Resource" path="res://data/opponents/tiao_espora.tres" id="3_mxkpx"]
+[ext_resource type="Resource" path="res://data/opponents/coronel_bento.tres" id="4_fvlyc"]
+[ext_resource type="Script" path="res://scripts/world/arena_data.gd" id="5_tyjgp"]
+
+[resource]
+script = ExtResource("5_tyjgp")
+id = &"farm_arena"
+display_name = "Arena da Fazenda"
+opponents = Array[ExtResource("1_5ia8r")]([ExtResource("2_kqivg"), ExtResource("3_mxkpx"), ExtResource("4_fvlyc")])

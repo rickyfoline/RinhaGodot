@@ -42,6 +42,11 @@ static var last_choice := 0
 ## Vazio = usa os campos do Inspector (bom para testar a cena sozinha com F6).
 static var next_player_data: RoosterData
 static var next_opponent: OpponentProfile
+## Luta de arena (Fase 7): a arena e o índice da luta. Se preenchido, o oponente vem daqui.
+static var next_arena: ArenaData
+static var next_fight_index := 0
+
+const HUB_SCENE := "res://scenes/world/hub.tscn"
 
 ## Status usados pelas habilidades (a habilidade ajusta força e duração).
 const RAGE_STATUS := preload("res://data/status/rage.tres")
@@ -78,6 +83,11 @@ var enemy_ai: EnemyAi
 var result: MatchResult
 var _last_round_reason: RoundEndReason
 var _is_test_run := false
+## Arena desta luta (null = luta avulsa) e o índice da luta nela.
+var arena_data: ArenaData
+var fight_index := 0
+## true se esta luta completou a arena.
+var arena_completed := false
 ## Dinheiro recebido e reputação ganha na última luta.
 var last_winnings := 0
 var last_reputation_change := 0
@@ -100,10 +110,17 @@ func _ready() -> void:
 	player_data = next_player_data
 	if player_data == null:
 		player_data = RoosterData.create(default_player_species, "Você")
-	_is_test_run = next_player_data == null and next_opponent == null
-	opponent = next_opponent if next_opponent else default_opponent
+	_is_test_run = next_player_data == null and next_opponent == null and next_arena == null
+	arena_data = next_arena
+	fight_index = next_fight_index
+	if arena_data:
+		opponent = arena_data.opponents[clampi(fight_index, 0, arena_data.fight_count() - 1)]
+	else:
+		opponent = next_opponent if next_opponent else default_opponent
 	next_player_data = null
 	next_opponent = null
+	next_arena = null
+	next_fight_index = 0
 	enemy_ability = opponent.ability
 	enemy_ai = EnemyAi.new(opponent.ai_level)
 	player_rooster.setup(player_data)
@@ -120,6 +137,9 @@ func _ready() -> void:
 		_start_transforms[rooster] = rooster.global_transform
 		rooster.fighting = false
 	hud.setup(player_rooster, enemy_rooster)
+	if arena_data:
+		hud.set_fight_info("%s  •  Luta %d/%d" % [arena_data.display_name, fight_index + 1, arena_data.fight_count()])
+	hud.go_to_world_pressed.connect(_on_go_to_world)
 	hud.ability_pressed.connect(func() -> void: try_activate_ability(player_rooster))
 	hud.ability_chosen.connect(_on_ability_chosen)
 	hud.next_match_pressed.connect(_on_next_match)
@@ -472,10 +492,20 @@ func _finish_match(winner: Rooster, forced_result := -1) -> void:
 	var bet: int = game_state.current_bet if game_state else 0
 	last_winnings = economy.winnings(bet, result)
 	last_reputation_change = economy.reputation_for(result)
+	if arena_data:
+		arena_completed = ArenaRun.record_result(arena_data, fight_index, winner == player_rooster)
+		if arena_completed:
+			last_winnings += arena_data.completion_money
+			last_reputation_change += arena_data.completion_reputation
 	if game_state:
 		game_state.settle_bet(last_winnings, last_reputation_change)
 	hud.show_result_screen(result, _wins[player_rooster], _wins[enemy_rooster], bet,
-		last_winnings, last_reputation_change)
+		last_winnings, last_reputation_change, _result_extra_text(winner == player_rooster),
+		arena_data != null, arena_completed)
+	if not _is_test_run:
+		var save_manager := get_node_or_null("/root/SaveManager")
+		if save_manager:
+			save_manager.save_game()
 	if winner.is_alive():
 		winner.play_victory()
 	match_finished.emit(winner, result)
@@ -488,16 +518,45 @@ static func match_result_for(player_won: bool, decided_by_knockout: bool) -> Mat
 	return MatchResult.LOSS_TOTAL if decided_by_knockout else MatchResult.LOSS_PARTIAL
 
 
+func _result_extra_text(player_won: bool) -> String:
+	if arena_data == null:
+		return ""
+	if arena_completed:
+		return "ARENA COMPLETA! Bônus R$%d e reputação +%d" % [arena_data.completion_money, arena_data.completion_reputation]
+	var next := ArenaRun.next_fight(arena_data)
+	if player_won:
+		return "Próxima: Luta %d/%d contra %s" % [next + 1, arena_data.fight_count(), arena_data.opponents[next].display_name]
+	return "Tente de novo a Luta %d/%d" % [next + 1, arena_data.fight_count()]
+
+
 func _on_next_match() -> void:
-	# Fase 7 troca para o próximo oponente da arena. Por enquanto, revanche.
+	# Arena: segue para a próxima luta (ou repete a que perdeu). Avulsa: revanche.
+	if arena_data and not arena_completed:
+		next_player_data = player_data
+		next_arena = arena_data
+		next_fight_index = ArenaRun.next_fight(arena_data)
+		get_tree().reload_current_scene()
+		return
+	if arena_data and arena_completed:
+		_on_go_to_world()
+		return
 	next_player_data = player_data
 	next_opponent = opponent
 	get_tree().reload_current_scene()
 
 
+## Volta ao mundo mantendo o progresso da arena (aparece na porta da arena).
+func _on_go_to_world() -> void:
+	Hub.spawn_point = &"arena"
+	get_tree().change_scene_to_file(HUB_SCENE)
+
+
+## Volta ao galinheiro: zera o progresso da arena (aparece no quintal).
 func _on_back_to_coop() -> void:
-	# O galinheiro chega na Fase 8. Por enquanto volta para a cena principal.
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	if arena_data:
+		ArenaRun.reset()
+	Hub.spawn_point = &"coop"
+	get_tree().change_scene_to_file(HUB_SCENE)
 
 
 func _opponent_of(rooster: Rooster) -> Rooster:
