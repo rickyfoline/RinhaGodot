@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RoosterCoat" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/rooster_coat.gd" id="1_coat"]
+
+[resource]
+script = ExtResource("1_coat")
+id = &"vermelho"
+display_name = "Vermelho"
+keep_species_colors = false
+primary = Color(0.7098039215686275, 0.396078431372549, 0.11372549019607843, 1)
+secondary = Color(0.3607843137254902, 0.22745098039215686, 0.12941176470588237, 1)
+tertiary = Color(0.8509803921568627, 0.5098039215686274, 0.16862745098039217, 1)
+weight = 25.0

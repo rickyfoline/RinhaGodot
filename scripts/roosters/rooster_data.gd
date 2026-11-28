@@ -26,6 +26,8 @@ const MAX_STARS := 4
 ## De onde o galo veio. Muda o preço de venda.
 enum Origin { STARTER, STOLEN, BRED, OPPONENT }
 @export var origin: Origin = Origin.STARTER
+## Pelagem (cor do corpo), id de um .tres de res://data/coats/. Vazio = cores da espécie.
+@export var coat_id: StringName = &""
 ## Hora (Unix, segundos) em que o descanso termina. Até lá o galo não descansa de novo nem sai da baia.
 @export var rest_until: float = 0.0
 
@@ -66,7 +68,14 @@ static func create_random(from_species: RoosterSpecies, new_nickname := "", rng:
 		var base: float = from_species.base_stats.get(field)
 		rooster.stats.set(field, _clamp_field(field, base * rng.randf_range(1.0 - STAT_SPREAD, 1.0 + STAT_SPREAD)))
 	rooster.abilities = random_abilities(rng, [])
+	rooster.coat_id = random_coat(rng)
 	return rooster
+
+
+## Sorteia uma pelagem (pesos em data/coats/coat_rules.tres).
+static func random_coat(rng: RandomNumberGenerator) -> StringName:
+	var coat_rules := CoatRules.load_default()
+	return coat_rules.random_coat_id(rng) if coat_rules else &""
 
 
 static func random_name(rng: RandomNumberGenerator) -> String:
@@ -107,6 +116,9 @@ static func breed(a: RoosterData, b: RoosterData, rng: RandomNumberGenerator = n
 		if not pool.has(ability):
 			pool.append(ability)
 	child.abilities = random_abilities(rng, pool)
+	# Pelagem: puxa de um dos pais (45% cada) ou vem uma nova (10%).
+	var coat_roll := rng.randf()
+	child.coat_id = a.coat_id if coat_roll < 0.45 else (b.coat_id if coat_roll < 0.9 else random_coat(rng))
 	return child
 
 
@@ -228,6 +240,7 @@ func to_dict() -> Dictionary:
 		"permanent_effects": effects,
 		"abilities": abilities.map(func(a: AbilityData) -> String: return a.resource_path),
 		"origin": int(origin),
+		"coat_id": String(coat_id),
 		"rest_until": rest_until,
 	}
 
@@ -254,4 +267,11 @@ static func from_dict(data: Dictionary) -> RoosterData:
 			rooster.abilities.append(ability)
 	rooster.origin = clampi(int(data.get("origin", Origin.STARTER)), 0, Origin.size() - 1) as Origin
 	rooster.rest_until = float(data.get("rest_until", 0.0))
+	if data.has("coat_id"):
+		rooster.coat_id = StringName(String(data["coat_id"]))
+	else:
+		# Save antigo, de antes das pelagens: sorteia uma agora.
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		rooster.coat_id = random_coat(rng)
 	return rooster

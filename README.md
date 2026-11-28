@@ -159,3 +159,12 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - **Mercado Negro** (Comércio): vende galos. Roubado vale **R$5–10**, criado **R$25–40**, os outros R$10–15, conforme a qualidade dos atributos.
 - Os relógios usam a hora real, então o tempo passa também com o jogo fechado.
 - Teste: `godot --headless --path . --script res://tests/test_breeding.gd` deve imprimir `CRIACAO_OK`.
+
+## Pelagens e cor do tier
+
+- Os galos voxel usam uma textura de paleta pequena (uma "casa" de 16×16 px por cor). `RoosterPainter` (`scripts/roosters/rooster_painter.gd`) copia essa textura e repinta as casas, então o mesmo `.glb` serve para todas as cores.
+- **Pelagem** (`RoosterCoat`, um `.tres` por pelagem em `data/coats/`): troca o corpo, as asas/cauda e o peito. `weight` = chance no sorteio. `Original da espécie` mantém as cores do modelo.
+- **Cor do tier** (`data/coats/coat_rules.tres`): crista e pontas da cauda sempre com a cor do tier, para a raridade ser visível. T1 vermelho natural, T2 prata, T3 roxo, T4 azul-safira, T5 dourado com brilho (`tier_glow`).
+- Cada espécie diz quais casas da paleta são corpo, asas, peito e destaque (grupo **Cores do modelo** no Inspector do `.tres` da espécie).
+- A pelagem fica em `RoosterData.coat_id`: sorteada em `create_random`, herdada no ovo (`breed`: 45% de cada pai, 10% de pelagem nova) e salva no save. Galo sem pelagem aparece com as cores da espécie.
+- Teste: `godot --headless --path . --script res://tests/test_coats.gd` deve imprimir `COATS_OK`.

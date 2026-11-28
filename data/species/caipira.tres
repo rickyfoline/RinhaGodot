@@ -15,3 +15,7 @@ description = "Galo de quintal. Resistente e equilibrado."
 base_stats = SubResource("Resource_gfkst")
 model = ExtResource("2_f5f0t")
 palette = Array[Color]([Color(0.9490196, 0.9372549, 0.9019608, 1), Color(0.7529412, 0.22352941, 0.16862746, 1), Color(0.9098039, 0.6901961, 0.1882353, 1)])
+coat_primary_slots = PackedInt32Array(0)
+coat_secondary_slots = PackedInt32Array(1)
+coat_tertiary_slots = PackedInt32Array()
+accent_slots = PackedInt32Array(2)
