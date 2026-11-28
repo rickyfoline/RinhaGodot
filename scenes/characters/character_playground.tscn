@@ -1,0 +1,123 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/character_playground.gd" id="1_play"]
+[ext_resource type="Script" path="res://scripts/characters/character_look.gd" id="2_lookcls"]
+[ext_resource type="Resource" path="res://data/characters/looks/heir_look.tres" id="3_heir"]
+[ext_resource type="Resource" path="res://data/characters/looks/nobody_look.tres" id="4_nobody"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="5_player"]
+
+[sub_resource type="Environment" id="Environment_sky"]
+background_mode = 1
+background_color = Color(0.94509804, 0.9019608, 0.8117647, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.9529412, 0.8784314, 1)
+ambient_light_energy = 0.45
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="Mat_ground"]
+albedo_color = Color(0.56078434, 0.47843137, 0.33333334, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_box"]
+albedo_color = Color(0.72156864, 0.5254902, 0.32156864, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_ground"]
+material = SubResource("Mat_ground")
+size = Vector3(40, 1, 40)
+
+[sub_resource type="BoxShape3D" id="Shape_ground"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="BoxMesh" id="Mesh_box0"]
+material = SubResource("Mat_box")
+size = Vector3(1.2, 0.4, 1.2)
+
+[sub_resource type="BoxShape3D" id="Shape_box0"]
+size = Vector3(1.2, 0.4, 1.2)
+
+[sub_resource type="BoxMesh" id="Mesh_box1"]
+material = SubResource("Mat_box")
+size = Vector3(1.2, 0.8, 1.2)
+
+[sub_resource type="BoxShape3D" id="Shape_box1"]
+size = Vector3(1.2, 0.8, 1.2)
+
+[sub_resource type="BoxMesh" id="Mesh_box2"]
+material = SubResource("Mat_box")
+size = Vector3(2.0, 0.3, 1.0)
+
+[sub_resource type="BoxShape3D" id="Shape_box2"]
+size = Vector3(2.0, 0.3, 1.0)
+
+[sub_resource type="BoxMesh" id="Mesh_box3"]
+material = SubResource("Mat_box")
+size = Vector3(1.0, 0.7, 1.0)
+
+[sub_resource type="BoxShape3D" id="Shape_box3"]
+size = Vector3(1.0, 0.7, 1.0)
+
+[node name="CharacterPlayground" type="Node3D"]
+script = ExtResource("1_play")
+looks = Array[ExtResource("2_lookcls")]([ExtResource("3_heir"), ExtResource("4_nobody")])
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_sky")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8660254, -0.35355338, 0.35355338, 0, 0.70710677, 0.70710677, -0.5, -0.6123724, 0.6123724, 0, 0, 0)
+light_energy = 0.6
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Mesh_ground")
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("Shape_ground")
+
+[node name="Crate1" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, 0.2, -2.0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Crate1"]
+mesh = SubResource("Mesh_box0")
+
+[node name="Shape" type="CollisionShape3D" parent="Crate1"]
+shape = SubResource("Shape_box0")
+
+[node name="Crate2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.4, 0.4, -2.6)
+
+[node name="Mesh" type="MeshInstance3D" parent="Crate2"]
+mesh = SubResource("Mesh_box1")
+
+[node name="Shape" type="CollisionShape3D" parent="Crate2"]
+shape = SubResource("Shape_box1")
+
+[node name="Crate3" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.15, 1.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="Crate3"]
+mesh = SubResource("Mesh_box2")
+
+[node name="Shape" type="CollisionShape3D" parent="Crate3"]
+shape = SubResource("Shape_box2")
+
+[node name="Crate4" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.35, -3)
+
+[node name="Mesh" type="MeshInstance3D" parent="Crate4"]
+mesh = SubResource("Mesh_box3")
+
+[node name="Shape" type="CollisionShape3D" parent="Crate4"]
+shape = SubResource("Shape_box3")
+
+[node name="Player" parent="." instance=ExtResource("5_player")]
+
+[node name="Hint" type="Label" parent="."]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 900.0
+offset_bottom = 60.0
+theme_override_colors/font_color = Color(0.2, 0.13, 0.08, 1)
+text = "WASD andar  •  Shift correr  •  Espaço pular  •  botão direito + mouse gira a câmera  •  1 Herdeiro  •  2 Zé Ninguém"

@@ -5,6 +5,8 @@
 [ext_resource type="Resource" path="res://data/characters/looks/heir_look.tres" id="3_0owmy"]
 [ext_resource type="Resource" path="res://data/characters/looks/nobody_look.tres" id="4_qek5x"]
 [ext_resource type="Script" path="res://scripts/characters/voxel_character.gd" id="5_5gtgg"]
+[ext_resource type="Script" path="res://scripts/characters/character_animator.gd" id="6_anim"]
+[ext_resource type="Resource" path="res://data/characters/anim/player_anim.tres" id="7_animset"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_h17s1"]
 radius = 0.32
@@ -26,6 +28,12 @@ shape = SubResource("CapsuleShape3D_h17s1")
 
 [node name="Body" type="Node3D" parent="." unique_id=553761210]
 script = ExtResource("5_5gtgg")
+
+[node name="Animator" type="Node" parent="." node_paths=PackedStringArray("character", "body")]
+script = ExtResource("6_anim")
+character = NodePath("../Body")
+body = NodePath("..")
+settings = ExtResource("7_animset")
 
 [node name="CameraYaw" type="Node3D" parent="." unique_id=1800469881]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)

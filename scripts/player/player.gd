@@ -1,7 +1,8 @@
 class_name Player
 extends CharacterBody3D
 ## Personagem jogável no mundo (Fase 2): anda, corre, pula e interage.
-## O visual é o VoxelCharacter com o CharacterLook do personagem escolhido.
+## O visual é o VoxelCharacter com o CharacterLook do personagem escolhido, animado
+## pelo nó Animator (CharacterAnimator: pulinhos, achatar/esticar e balanços, sem rig).
 ##
 ## Controles: WASD/setas andam (relativo à câmera), Shift corre, Espaço pula,
 ## E interage com a porta/objeto mais perto. Mouse gira a câmera (botão direito
@@ -36,6 +37,7 @@ var _nearby: Array[Interactable] = []
 var _rotating_camera := false
 
 @onready var body: VoxelCharacter = $Body
+@onready var animator: CharacterAnimator = $Animator
 @onready var camera_yaw: Node3D = $CameraYaw
 @onready var camera_pitch: Node3D = $CameraYaw/CameraPitch
 @onready var spring_arm: SpringArm3D = $CameraYaw/CameraPitch/SpringArm3D
@@ -48,6 +50,9 @@ func _ready() -> void:
 	var type: int = game_state.character_type if game_state else 1
 	if looks.size() > 0:
 		body.look = looks[clampi(type, 0, looks.size() - 1)] if type > 0 else looks[mini(1, looks.size() - 1)]
+	# A animação (pulinhos, balanços) precisa saber o que é andar e o que é correr.
+	animator.walk_speed = walk_speed
+	animator.run_speed = walk_speed * run_multiplier
 	interact_area.area_entered.connect(_on_area_entered)
 	interact_area.area_exited.connect(_on_area_exited)
 	camera.current = true
@@ -90,19 +95,6 @@ func _physics_process(delta: float) -> void:
 		# O VoxelCharacter olha para +Z; gira o corpo (não a câmera) para a direção.
 		var target_yaw := atan2(direction.x, direction.z)
 		body.rotation.y = lerp_angle(body.rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
-	_update_walk_bob(delta, Vector2(velocity.x, velocity.z).length())
-
-
-## Balanço simples dos braços e pernas ao andar (até a animação definitiva).
-var _walk_time := 0.0
-func _update_walk_bob(delta: float, speed: float) -> void:
-	var amount := clampf(speed / (walk_speed * run_multiplier), 0.0, 1.0)
-	_walk_time += delta * (6.0 + 6.0 * amount)
-	var swing := sin(_walk_time) * 0.7 * amount
-	for part_info in [["LegL", swing], ["LegR", -swing], ["ArmL", -swing * 0.8], ["ArmR", swing * 0.8]]:
-		var part := body.get_part(part_info[0])
-		if part:
-			part.rotation.x = lerpf(part.rotation.x, part_info[1], 1.0 - exp(-12.0 * delta))
 
 
 ## Gira a câmera para olhar na direção dada (usado ao chegar numa área).

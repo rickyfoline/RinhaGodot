@@ -114,3 +114,11 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - Números: `data/coop/coop_rules.tres` (descanso, ração inicial), `data/items/feed_corn.tres` (ração) e o grupo Saciedade de `data/combat/match_rules.tres`.
 - Bolso: `GameState.add_item / remove_item / item_count` (cada tipo de item ocupa 1 dos 6 espaços).
 - Teste: `godot --headless --path . --script res://tests/test_coop.gd` deve imprimir `GALINHEIRO_OK`.
+
+## Animação do personagem sem rig
+
+- `scripts/characters/character_animator.gd` (`CharacterAnimator`): animação procedural, sem esqueleto, no mesmo estilo dos galos. É o nó `Animator` dentro de `scenes/player/player.tscn`. O personagem se move só saltitando: o corpo inteiro dá um pulinho a cada passo, achata no chão e estica no alto, inclina para a frente correndo, ginga de lado e inclina para dentro das curvas. No pulo estica; no pouso achata com um quique. Braços e pernas ficam parados (campo `Animate Limbs` desligado). Ligando esse campo, pernas e braços passam a balançar nas articulações.
+- Números da animação: `data/characters/anim/player_anim.tres` (`CharacterAnimSettings`). Edite no Inspector.
+- Pátio de teste: abra `scenes/characters/character_playground.tscn` e aperte **F6** (caixotes para pular; 1 = Herdeiro, 2 = Zé Ninguém; botão direito + mouse gira a câmera).
+- Para animar outro VoxelCharacter: adicione um nó `Node` com o script `character_animator.gd`, aponte `Character` para o modelo e `Body` para o `CharacterBody3D` que anda.
+- Teste: `godot --headless --path . --script res://tests/test_character_motion.gd` deve imprimir `CHARACTER_MOTION_OK`.
