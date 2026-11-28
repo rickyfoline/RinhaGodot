@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/character_preview.gd" id="1_xtnkc"]
+[ext_resource type="Script" path="res://scripts/characters/character_look.gd" id="2_wk8gd"]
+[ext_resource type="Resource" path="res://data/characters/looks/heir_look.tres" id="3_0ivxk"]
+[ext_resource type="Resource" path="res://data/characters/looks/nobody_look.tres" id="4_lvlc8"]
+
+[sub_resource type="Environment" id="Environment_faivu"]
+background_mode = 1
+background_color = Color(0.94509804, 0.9019608, 0.8117647, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.9529412, 0.8784314, 1)
+ambient_light_energy = 0.3
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1oxjw"]
+albedo_color = Color(0.56078434, 0.47843137, 0.33333334, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_20488"]
+material = SubResource("StandardMaterial3D_1oxjw")
+size = Vector2(8, 5)
+
+[node name="CharacterPreview" type="Node3D" unique_id=1111173870]
+script = ExtResource("1_xtnkc")
+looks = Array[ExtResource("2_wk8gd")]([ExtResource("3_0ivxk"), ExtResource("4_lvlc8")])
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=733211409]
+environment = SubResource("Environment_faivu")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1938510758]
+transform = Transform3D(0.8660254, -0.35355338, 0.35355338, 0, 0.70710677, 0.70710677, -0.5, -0.6123724, 0.6123724, 0, 0, 0)
+light_energy = 0.4
+shadow_enabled = true
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=2096796176]
+mesh = SubResource("PlaneMesh_20488")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=825198638]
+transform = Transform3D(1, 0, 0, 0, 0.9781476, 0.2079117, 0, -0.2079117, 0.9781476, 0, 1.5, 4.2)
+fov = 45.0

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CharacterLook" format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/character_look.gd" id="1_nomte"]
+
+[resource]
+script = ExtResource("1_nomte")
+display_name = "Zé Ninguém"
+shirt_color = Color(0.8509804, 0.6627451, 0.20392157, 1)
+shirt_torn = true
+pants_color = Color(0.41960785, 0.2901961, 0.1882353, 1)
+shorts = true
+footwear = 1
+footwear_color = Color(0.41960785, 0.26666668, 0.15686275, 1)
+has_gloves = false
+belt_style = 1
+belt_color = Color(0.7882353, 0.6431373, 0.41960785, 1)

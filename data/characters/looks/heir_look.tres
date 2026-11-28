@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="CharacterLook" format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/character_look.gd" id="1_copdy"]
+
+[resource]
+script = ExtResource("1_copdy")
+display_name = "Herdeiro"
+chest_mark = true
