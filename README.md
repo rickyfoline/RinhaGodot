@@ -8,7 +8,7 @@ RPG de criação e rinha de galos voxel, feito em **Godot 4.7** com GDScript.
 ## Como abrir
 
 1. Abra o Godot 4.7 → **Import** → escolha o `project.godot` desta pasta.
-2. Aperte **F5** para rodar. O jogo abre no mundo (HUB), no seu quintal.
+2. Aperte **F5** para rodar. O jogo abre no menu principal.
 
 ## Pastas
 
@@ -138,3 +138,14 @@ godot --headless --path . --script res://tests/test_phase0.gd
 
 - A Vitamina deixa continuar a arena sem voltar ao galinheiro (que zera a arena). Se o galo terminou esgotado, usar a Vitamina no resultado traz de volta "Próxima luta".
 - Teste: `godot --headless --path . --script res://tests/test_shop.gd` deve imprimir `LOJA_OK`.
+
+## Fase 1 — Menus e fluxo
+
+- Cena principal: `ui/main_menu.tscn` com **Continuar** (só aparece com save), **Iniciar**, **Opções** e **Sair**. Fundo 3D com os personagens e um galo.
+- **Iniciar** → escolha de personagem (`ui/character_select.tscn`): um card por `CharacterOption` em `data/characters/*.tres`, com intro curta (Voltar / Começar).
+  - **Herdeiro** (`heir.tres`): R$50, reputação 5, o galo Carijó e 3 rações.
+  - **Zé Ninguém** (`nobody.tres`): R$0, reputação 0, 1 ração e nenhum galo. No Bairro, 3 vizinhos têm galo solto no quintal: chegue perto e aperte **E** para roubar (Dona Cida e Seu Tonho: Caipira, reputação −3; Juvenal: Lutador, reputação −6). No MVP só dá para roubar o primeiro galo.
+- **Pausa** (Esc ou P, no mundo e na luta): Retomar, Opções e Sair para o menu (salva; luta em andamento devolve a aposta). Não abre por cima do galinheiro e da loja, onde o Esc fecha a tela.
+- **Opções**: volume de Música e Efeitos (buses de áudio em `default_bus_layout.tres`), tela cheia e resolução. Ficam em `user://settings.cfg` (autoload `Settings`).
+- **Save** automático (`user://save_01.json`): ao começar, ao chegar no mundo, depois das lutas, ao fechar galinheiro e loja, ao roubar e ao sair para o menu. **Continuar** volta ao mesmo estado, no quintal.
+- Teste: `godot --headless --path . --script res://tests/test_menus.gd` deve imprimir `MENUS_OK` (o teste guarda e devolve o seu save e as suas opções).

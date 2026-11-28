@@ -20,6 +20,7 @@ func _frames(n: int) -> void:
 
 func _init() -> void:
 	await process_frame
+	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
 	var gs: Node = root.get_node("GameState")
 	gs.reset_new_game()
 	var arena := load("res://data/world/farm_arena.tres") as ArenaData
@@ -36,6 +37,7 @@ func _init() -> void:
 	_check(ArenaRun.next_fight(arena) == 0, "galinheiro zera o progresso")
 
 	# --- Mundo ---
+	gs.start_new_game(load("res://data/characters/heir.tres"))  # como se viesse do menu
 	ArenaRun.set_fight(arena, 1)  # Progresso guardado ao sair para o mundo.
 	Hub.spawn_point = &"arena"
 	var hub: Hub = load("res://scenes/world/hub.tscn").instantiate()

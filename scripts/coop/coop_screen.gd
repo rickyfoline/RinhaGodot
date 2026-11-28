@@ -23,6 +23,7 @@ var close_button: Button
 
 func _ready() -> void:
 	layer = 10
+	add_to_group("modal_screen")  # A pausa não abre por cima (o Esc aqui fecha a tela).
 	_game_state = get_node_or_null("/root/GameState")
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.45)

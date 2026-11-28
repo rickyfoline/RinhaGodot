@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CharacterOption" format=3]
+
+[ext_resource type="Resource" path="res://data/characters/looks/nobody_look.tres" id="1_b0y1g"]
+[ext_resource type="Script" path="res://scripts/menus/character_option.gd" id="2_ibhc7"]
+
+[resource]
+script = ExtResource("2_ibhc7")
+id = &"nobody"
+display_name = "Zé Ninguém"
+tagline = "Sem dinheiro, sem nome, sem galo."
+intro_text = "Você não tem nada além de um quintal vazio e muita lábia.
+
+No Bairro, os vizinhos deixam os galos soltos no terreiro. Roube um para começar, mas todo mundo vai ficar sabendo: sua reputação cai."
+character_type = 2
+look = ExtResource("1_b0y1g")
+starting_feed = 1
+order = 1

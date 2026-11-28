@@ -21,6 +21,7 @@ func _arena(data: RoosterData, opponent_file := "ze_do_brejo") -> BattleManager:
 
 func _init() -> void:
 	await process_frame
+	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
 	var caipira := load("res://data/species/caipira.tres") as RoosterSpecies
 	var rules := load("res://data/combat/match_rules.tres") as MatchRules
 

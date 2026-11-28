@@ -15,6 +15,7 @@ func _check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	await process_frame
+	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
 	var BM := BattleManager
 	_check(BM.match_result_for(true, true) == BM.MatchResult.WIN_KNOCKOUT, "vitória por nocaute")
 	_check(BM.match_result_for(true, false) == BM.MatchResult.WIN_POINTS, "vitória por pontos")

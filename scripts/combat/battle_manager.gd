@@ -112,6 +112,9 @@ var _last_player_won := false       # Rooster -> AbilityData da Bicada Certeira 
 
 
 func _ready() -> void:
+	var money_hud := get_node_or_null("/root/MoneyHud")
+	if money_hud:
+		money_hud.visible = true
 	player_data = next_player_data
 	if player_data == null:
 		player_data = RoosterData.create(default_player_species, "Você")

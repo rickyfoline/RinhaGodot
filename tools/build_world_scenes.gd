@@ -4,7 +4,9 @@ extends SceneTree
 
 
 func _init() -> void:
+	_build_audio_buses()
 	_build_items()
+	_build_characters()
 	_build_world_data()
 	# O jogador só é gerado se ainda não existir (ele já foi editado à mão depois).
 	if not FileAccess.file_exists("res://scenes/player/player.tscn"):
@@ -72,6 +74,46 @@ func _build_items() -> void:
 	var coop := CoopRules.new()
 	coop.feed_item = load("res://data/items/feed_corn.tres")
 	ResourceSaver.save(coop, "res://data/coop/coop_rules.tres")
+
+
+## Buses de áudio: Master, Music e SFX (as Opções mexem no volume de Music e SFX).
+func _build_audio_buses() -> void:
+	for bus_name in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus_name) < 0:
+			AudioServer.add_bus()
+			var index := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(index, bus_name)
+			AudioServer.set_bus_send(index, "Master")
+	ResourceSaver.save(AudioServer.generate_bus_layout(), "res://default_bus_layout.tres")
+
+
+func _build_characters() -> void:
+	var heir := CharacterOption.new()
+	heir.id = &"heir"
+	heir.display_name = "Herdeiro"
+	heir.tagline = "Filho de criador. Herdou um galo e um troco."
+	heir.intro_text = "Seu avô criava galos de briga no interior. Quando ele se foi, sobrou para você o quintal, o Carijó e R$50 no bolso.\n\nNa Fazenda tem rinha toda semana. Cuide do galo, aposte com juízo e faça o nome da família de novo."
+	heir.character_type = 1
+	heir.look = load("res://data/characters/looks/heir_look.tres")
+	heir.starting_money = 50
+	heir.starting_reputation = 5
+	heir.starter_species = load("res://data/species/caipira.tres")
+	heir.starter_nickname = "Carijó"
+	heir.starting_feed = 3
+	heir.order = 0
+	ResourceSaver.save(heir, "res://data/characters/heir.tres")
+	var nobody := CharacterOption.new()
+	nobody.id = &"nobody"
+	nobody.display_name = "Zé Ninguém"
+	nobody.tagline = "Sem dinheiro, sem nome, sem galo."
+	nobody.intro_text = "Você não tem nada além de um quintal vazio e muita lábia.\n\nNo Bairro, os vizinhos deixam os galos soltos no terreiro. Roube um para começar, mas todo mundo vai ficar sabendo: sua reputação cai."
+	nobody.character_type = 2
+	nobody.look = load("res://data/characters/looks/nobody_look.tres")
+	nobody.starting_money = 0
+	nobody.starting_reputation = 0
+	nobody.starting_feed = 1
+	nobody.order = 1
+	ResourceSaver.save(nobody, "res://data/characters/nobody.tres")
 
 
 func _build_world_data() -> void:
@@ -152,7 +194,7 @@ func _build_hub() -> void:
 	var hub := Hub.new()
 	hub.name = "Hub"
 	hub.farm_arena = load("res://data/world/farm_arena.tres")
-	hub.starter_species = load("res://data/species/caipira.tres")
+	hub.default_character = load("res://data/characters/heir.tres")
 	hub.neighbor_look = load("res://data/characters/looks/nobody_look.tres")
 	hub.coop_rules = load("res://data/coop/coop_rules.tres")
 	hub.match_rules = load("res://data/combat/match_rules.tres")

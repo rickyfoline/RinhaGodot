@@ -30,6 +30,8 @@ var inventory: Dictionary = {}
 var inventory_capacity: int = 6
 ## Progresso da arena atual (Fase 7): região, arena e índice da luta.
 var arena_progress: Dictionary = {}
+## Vizinhos que já tiveram o galo roubado (Fase 1, Zé Ninguém).
+var stolen_from: Array[String] = []
 ## Valor apostado na luta atual (Fase 5).
 var current_bet: int = 0
 ## Curas que ainda dá para usar até a próxima luta (GDD: até 2 entre as lutas).
@@ -48,6 +50,24 @@ func reset_new_game() -> void:
 	arena_progress = {}
 	current_bet = 0
 	heal_uses_left = HEAL_USES_PER_BREAK
+	stolen_from = []
+
+
+## Começa um jogo novo com o personagem escolhido na Fase 1.
+func start_new_game(option: CharacterOption) -> void:
+	reset_new_game()
+	character_type = option.character_type as CharacterType
+	money = option.starting_money
+	reputation = option.starting_reputation
+	if option.starter_species:
+		owned_roosters.append(RoosterData.create(option.starter_species, option.starter_nickname))
+	if option.starting_feed > 0:
+		add_item(&"feed_corn", option.starting_feed)
+
+
+## Já existe um jogo em andamento (personagem escolhido)?
+func has_game() -> bool:
+	return character_type != CharacterType.NONE
 
 
 ## Quantidade de um item no Bolso.
@@ -114,6 +134,7 @@ func to_dict() -> Dictionary:
 		"inventory": inventory.duplicate(true),
 		"inventory_capacity": inventory_capacity,
 		"arena_progress": arena_progress.duplicate(true),
+		"stolen_from": stolen_from.duplicate(),
 	}
 
 
@@ -130,3 +151,5 @@ func from_dict(data: Dictionary) -> void:
 	inventory = data.get("inventory", {})
 	inventory_capacity = int(data.get("inventory_capacity", 6))
 	arena_progress = data.get("arena_progress", {})
+	for who in data.get("stolen_from", []):
+		stolen_from.append(String(who))

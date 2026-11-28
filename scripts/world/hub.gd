@@ -17,10 +17,8 @@ const ARENA_SCENE := "res://scenes/combat/match_arena.tscn"
 
 ## Arena da fazenda (a única do MVP).
 @export var farm_arena: ArenaData
-## Espécie do galo que o jogador ganha num jogo novo.
-@export var starter_species: RoosterSpecies
-## Dinheiro de um jogo novo.
-@export var starter_money: int = 50
+## Personagem usado quando o mundo abre sem jogo começado (testes, F6 no editor).
+@export var default_character: CharacterOption
 ## Visual dos vizinhos (base; as cores variam por vizinho).
 @export var neighbor_look: CharacterLook
 ## Números do galinheiro (ração, descanso).
@@ -64,6 +62,10 @@ func _ready() -> void:
 	_place_player()
 	player.interactable_changed.connect(hud.show_prompt)
 	hud.refresh(_game_state(), farm_arena)
+	var money_hud := get_node_or_null("/root/MoneyHud")
+	if money_hud:
+		money_hud.visible = true
+	_autosave()
 	if arrived_at_coop:
 		open_coop.call_deferred()  # "Voltar ao galinheiro" na luta já abre a tela do galinheiro.
 
@@ -72,22 +74,17 @@ func _game_state() -> Node:
 	return get_node_or_null("/root/GameState")
 
 
-## Jogo novo (ainda sem galos): Herdeiro, R$50 e um Caipira chamado Carijó.
-## A tela de escolha de personagem chega na Fase 1.
+## Abrir o mundo direto (F6 no editor) sem jogo começado: usa o save, se houver,
+## ou começa como o personagem padrão (Herdeiro). Pelo menu isto não faz nada.
 func _ensure_game_started() -> void:
 	var gs := _game_state()
-	if gs == null or not gs.owned_roosters.is_empty():
+	if gs == null or gs.has_game():
 		return
 	var save := get_node_or_null("/root/SaveManager") if use_save else null
-	if save and save.has_save() and save.load_game() and not gs.owned_roosters.is_empty():
+	if save and save.has_save() and save.load_game() and gs.has_game():
 		return
-	if gs.character_type == 0:
-		gs.character_type = 1
-	gs.money = starter_money
-	if starter_species:
-		gs.owned_roosters.append(RoosterData.create(starter_species, "Carijó"))
-	if coop_rules and coop_rules.feed_item:
-		gs.add_item(coop_rules.feed_item.id, coop_rules.starting_feed)
+	if default_character:
+		gs.start_new_game(default_character)
 
 
 func _place_player() -> void:
@@ -110,7 +107,8 @@ func _on_used(item: Interactable) -> void:
 			open_coop()
 		&"farm_store":
 			open_shop(farm_store)
-			hud.refresh(_game_state(), farm_arena)
+		&"steal":
+			_steal_rooster(item)
 		_:
 			hud.toast("%s: em breve!" % item.prompt)
 
@@ -355,6 +353,62 @@ func _fence(a: Vector3, b: Vector3, color := Color("8a6038")) -> void:
 		_box(p + Vector3(0, 0.55, 0), Vector3(0.18, 1.1, 0.18), color.darkened(0.15), false)
 
 
+## Galos dos vizinhos que o Zé Ninguém pode roubar (vizinho → [espécie, apelido, reputação perdida]).
+const NEIGHBOR_ROOSTERS := {
+	"Dona Cida": ["res://data/species/caipira.tres", "Pedrês", 3],
+	"Seu Tonho": ["res://data/species/caipira.tres", "Garnizé", 3],
+	"Juvenal": ["res://data/species/fighter.tres", "Índio", 6],
+}
+
+
+## Galo solto no quintal do vizinho, com a interação de roubo.
+func _neighbor_rooster(pos: Vector3, owner_name: String) -> void:
+	var gs := _game_state()
+	if not NEIGHBOR_ROOSTERS.has(owner_name) or (gs and gs.stolen_from.has(owner_name)):
+		return
+	var info: Array = NEIGHBOR_ROOSTERS[owner_name]
+	var rooster: Node3D = load("res://scenes/roosters/rooster.tscn").instantiate()
+	rooster.position = pos
+	rooster.rotation.y = _rng.randf_range(-PI, PI)
+	add_child(rooster)
+	var data := RoosterData.create(load(info[0]), info[1])
+	rooster.setup(data)
+	var item := _add_interactable(pos, "Roubar o galo de %s (reputação −%d)" % [owner_name, info[2]], &"steal", true, 1.2)
+	item.set_meta("owner", owner_name)
+	item.set_meta("rooster", rooster)
+
+
+## Zé Ninguém (decisão G6): rouba o primeiro galo de um vizinho. Custa reputação.
+func _steal_rooster(item: Interactable) -> void:
+	var gs := _game_state()
+	if gs == null:
+		return
+	if not gs.owned_roosters.is_empty():
+		hud.toast("Você já tem galo. Roubar mais vem depois do MVP.")
+		return
+	var owner_name: String = item.get_meta("owner")
+	var info: Array = NEIGHBOR_ROOSTERS[owner_name]
+	var data := RoosterData.create(load(info[0]), info[1])
+	gs.owned_roosters.append(data)
+	gs.stolen_from.append(owner_name)
+	gs.reputation -= int(info[2])
+	var node: Node3D = item.get_meta("rooster")
+	if is_instance_valid(node):
+		node.queue_free()
+	interactables.erase(item)
+	item.queue_free()
+	hud.toast("Você roubou %s de %s! Reputação −%d. Leve ele ao galinheiro." % [data.nickname, owner_name, info[2]])
+	hud.refresh(gs, farm_arena)
+	_autosave()
+
+
+func _autosave() -> void:
+	var save := get_node_or_null("/root/SaveManager") if use_save else null
+	var gs := _game_state()
+	if save and gs and gs.has_game():
+		save.save_game()
+
+
 func _neighbor(pos: Vector3, yaw: float, name_text: String, seed: int, shirt: Color, pants: Color) -> void:
 	if neighbor_look:
 		var look := neighbor_look.duplicate() as CharacterLook
@@ -430,6 +484,7 @@ func _build_neighborhood() -> void:
 		var door := _house(h[0], Vector3(5, 2.8, 4), h[1], h[2], h[3])
 		var npc_pos := door + Vector3(1.4, 0, 0)
 		_neighbor(npc_pos, 0.0 if h[3] == 1 else PI, h[4], seed, h[5], h[6])
+		_neighbor_rooster(door + Vector3(-2.2, 0, h[3] * -0.2), h[4])
 		seed += 5
 		# Cerquinha de frente de cada casa.
 		var fz: float = h[0].z + h[3] * 3.4

@@ -21,6 +21,7 @@ func _frames(n: int) -> void:
 
 func _init() -> void:
 	await process_frame
+	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
 	var gs: Node = root.get_node("GameState")
 	gs.reset_new_game()
 	var rules := load("res://data/combat/match_rules.tres") as MatchRules

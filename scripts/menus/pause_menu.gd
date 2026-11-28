@@ -1,0 +1,110 @@
+extends CanvasLayer
+## Pausa (autoload "PauseMenu"): Esc ou P no mundo ou na luta.
+## Retomar, Opções e Sair para o menu (salva antes; na luta em andamento, a aposta volta).
+## Não abre por cima de telas como galinheiro e loja (grupo "modal_screen"), que usam o Esc para fechar.
+
+const MAIN_MENU := "res://ui/main_menu.tscn"
+## Cenas onde a pausa funciona (as dos menus têm o próprio Esc).
+const PAUSABLE := ["Hub", "MatchArena"]
+
+var _root: Control
+var _box: VBoxContainer
+var _options: OptionsPanel
+var resume_button: Button
+
+
+func _ready() -> void:
+	layer = 60
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.visible = false
+	add_child(_root)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.55)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(shade)
+	var panel := UiStyle.panel()
+	UiStyle.center(panel)
+	_root.add_child(panel)
+	_box = VBoxContainer.new()
+	_box.add_theme_constant_override("separation", 14)
+	panel.add_child(_box)
+	var title := UiStyle.label("Pausa", 48, Color("ffd35a"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_box.add_child(title)
+	resume_button = UiStyle.button("Retomar")
+	var options_button := UiStyle.button("Opções")
+	var quit_button := UiStyle.button("Sair para o menu")
+	for b in [resume_button, options_button, quit_button]:
+		_box.add_child(b)
+	resume_button.pressed.connect(resume)
+	options_button.pressed.connect(_open_options)
+	quit_button.pressed.connect(quit_to_menu)
+
+
+func is_open() -> bool:
+	return _root.visible
+
+
+func can_pause() -> bool:
+	var scene := get_tree().current_scene
+	if scene == null or not PAUSABLE.has(String(scene.name)):
+		return false
+	return get_tree().get_nodes_in_group("modal_screen").is_empty()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("pause"):
+		return
+	if is_open():
+		if _options:
+			_close_options()
+		else:
+			resume()
+		get_viewport().set_input_as_handled()
+	elif can_pause():
+		open()
+		get_viewport().set_input_as_handled()
+
+
+func open() -> void:
+	_root.visible = true
+	get_tree().paused = true
+	resume_button.grab_focus.call_deferred()
+
+
+func resume() -> void:
+	_close_options()
+	_root.visible = false
+	get_tree().paused = false
+
+
+func _open_options() -> void:
+	_options = OptionsPanel.new()
+	UiStyle.center(_options)
+	_options.closed.connect(_close_options)
+	_box.get_parent().visible = false
+	_root.add_child(_options)
+
+
+func _close_options() -> void:
+	if _options and is_instance_valid(_options):
+		_options.queue_free()
+	_options = null
+	_box.get_parent().visible = true
+
+
+## Sai para o menu principal. Luta em andamento: devolve a aposta. Depois salva.
+func quit_to_menu() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	var scene := get_tree().current_scene
+	if gs and scene and String(scene.name) == "MatchArena":
+		var bm := scene.get_node_or_null("BattleManager")
+		if bm and not bm._match_over and gs.current_bet > 0:
+			gs.cancel_bet()
+	var save := get_node_or_null("/root/SaveManager")
+	if save and gs and gs.has_game():
+		save.save_game()
+	resume()
+	get_tree().change_scene_to_file(MAIN_MENU)

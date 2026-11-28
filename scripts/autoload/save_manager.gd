@@ -7,6 +7,9 @@ extends Node
 
 const SAVE_PATH := "user://save_01.json"
 
+## false nos testes: save_game não grava nada (não estraga o save do jogador).
+var enabled := true
+
 
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
@@ -14,6 +17,8 @@ func has_save() -> bool:
 
 ## Grava o GameState. Retorna true se deu certo.
 func save_game() -> bool:
+	if not enabled:
+		return false
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		push_error("Não foi possível salvar: %s" % error_string(FileAccess.get_open_error()))

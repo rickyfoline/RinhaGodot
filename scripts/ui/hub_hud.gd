@@ -98,7 +98,7 @@ func toast_text() -> String:
 ## Atualiza o painel do galo e da arena a partir do GameState.
 func refresh(game_state: Node, arena: ArenaData) -> void:
 	if game_state == null or game_state.owned_roosters.is_empty():
-		_rooster_label.text = "Sem galos"
+		_rooster_label.text = "Sem galo!\nRoube o galo de um vizinho no Bairro (oeste)"
 	else:
 		var r: RoosterData = game_state.owned_roosters[0]
 		var name := r.nickname if r.nickname != "" else (r.species.display_name if r.species else "Galo")

@@ -15,6 +15,7 @@ func _check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	await process_frame
+	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
 	var gs: Node = root.get_node("GameState")
 	var eco := load("res://data/economy/economy_rules.tres") as EconomyRules
 	var M := BattleManager.MatchResult

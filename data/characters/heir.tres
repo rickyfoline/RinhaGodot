@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CharacterOption" format=3]
+
+[ext_resource type="Resource" path="res://data/characters/looks/heir_look.tres" id="1_m6v0n"]
+[ext_resource type="Script" path="res://scripts/menus/character_option.gd" id="2_jo8bs"]
+[ext_resource type="Resource" path="res://data/species/caipira.tres" id="3_b34aj"]
+
+[resource]
+script = ExtResource("2_jo8bs")
+id = &"heir"
+display_name = "Herdeiro"
+tagline = "Filho de criador. Herdou um galo e um troco."
+intro_text = "Seu avô criava galos de briga no interior. Quando ele se foi, sobrou para você o quintal, o Carijó e R$50 no bolso.
+
+Na Fazenda tem rinha toda semana. Cuide do galo, aposte com juízo e faça o nome da família de novo."
+look = ExtResource("1_m6v0n")
+starting_money = 50
+starting_reputation = 5
+starter_species = ExtResource("3_b34aj")
+starter_nickname = "Carijó"

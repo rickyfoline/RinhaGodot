@@ -21,6 +21,7 @@ func _frames(n: int) -> void:
 
 func _init() -> void:
 	await process_frame
+	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
 	var gs: Node = root.get_node("GameState")
 	gs.reset_new_game()
 	var store := load("res://data/shops/farm_store.tres") as ShopData
