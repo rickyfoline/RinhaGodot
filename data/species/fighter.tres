@@ -24,3 +24,7 @@ tier = 2
 base_stats = SubResource("Resource_yuavj")
 model = ExtResource("2_5xp00")
 palette = Array[Color]([Color(0.12156863, 0.22745098, 0.37254903, 1), Color(0.827451, 0.32941177, 0, 1), Color(0.18039216, 0.54509807, 0.34117648, 1)])
+coat_primary_slots = PackedInt32Array(2)
+coat_secondary_slots = PackedInt32Array(3, 8)
+coat_tertiary_slots = PackedInt32Array(4, 5)
+accent_slots = PackedInt32Array(6, 9)

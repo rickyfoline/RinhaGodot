@@ -149,3 +149,12 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - **Opções**: volume de Música e Efeitos (buses de áudio em `default_bus_layout.tres`), tela cheia e resolução. Ficam em `user://settings.cfg` (autoload `Settings`).
 - **Save** automático (`user://save_01.json`): ao começar, ao chegar no mundo, depois das lutas, ao fechar galinheiro e loja, ao roubar e ao sair para o menu. **Continuar** volta ao mesmo estado, no quintal.
 - Teste: `godot --headless --path . --script res://tests/test_menus.gd` deve imprimir `MENUS_OK` (o teste guarda e devolve o seu save e as suas opções).
+
+## Pelagens e cor do tier
+
+- Os galos voxel usam uma textura de paleta pequena (uma "casa" de 16×16 px por cor). `RoosterPainter` (`scripts/roosters/rooster_painter.gd`) copia essa textura e repinta as casas, então o mesmo `.glb` serve para todas as cores.
+- **Pelagem** (`RoosterCoat`, um `.tres` por pelagem em `data/coats/`): troca o corpo, as asas/cauda e o peito. `weight` = chance no sorteio. `Original da espécie` mantém as cores do modelo.
+- **Cor do tier** (`data/coats/coat_rules.tres`): crista e pontas da cauda sempre com a cor do tier, para a raridade ser visível. T1 vermelho natural, T2 prata, T3 roxo, T4 azul-safira, T5 dourado com brilho (`tier_glow`).
+- Cada espécie diz quais casas da paleta são corpo, asas, peito e destaque (grupo **Cores do modelo** no Inspector do `.tres` da espécie).
+- O galo usa `RoosterData.coat_id`. Enquanto esse campo não existir, ele aparece com as cores da espécie e a cor do tier.
+- Teste: `godot --headless --path . --script res://tests/test_coats.gd` deve imprimir `COATS_OK`.

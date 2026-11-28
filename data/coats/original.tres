@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RoosterCoat" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/rooster_coat.gd" id="1_coat"]
+
+[resource]
+script = ExtResource("1_coat")
+id = &"original"
+display_name = "Original da espécie"
+keep_species_colors = true
+primary = Color(1.0, 1.0, 1.0, 1)
+secondary = Color(1.0, 1.0, 1.0, 1)
+tertiary = Color(1.0, 1.0, 1.0, 1)
+weight = 30.0
