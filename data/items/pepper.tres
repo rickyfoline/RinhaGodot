@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Resource" path="res://data/status/pepper.tres" id="1_avwla"]
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="2_jr6j1"]
+
+[resource]
+script = ExtResource("2_jr6j1")
+id = &"pepper"
+display_name = "Pimenta Malagueta"
+description = "Uma pimentinha no bico antes do round. O galo bate 30% mais forte por 8 segundos."
+price = 10
+kind = 2
+shops = Array[StringName]([&"farm_store", &"bar"])
+effect = ExtResource("1_avwla")

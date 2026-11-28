@@ -32,6 +32,9 @@ var inventory_capacity: int = 6
 var arena_progress: Dictionary = {}
 ## Valor apostado na luta atual (Fase 5).
 var current_bet: int = 0
+## Curas que ainda dá para usar até a próxima luta (GDD: até 2 entre as lutas).
+const HEAL_USES_PER_BREAK := 2
+var heal_uses_left: int = HEAL_USES_PER_BREAK
 
 
 ## Volta tudo ao estado de um jogo novo.
@@ -44,6 +47,7 @@ func reset_new_game() -> void:
 	inventory_capacity = 6
 	arena_progress = {}
 	current_bet = 0
+	heal_uses_left = HEAL_USES_PER_BREAK
 
 
 ## Quantidade de um item no Bolso.

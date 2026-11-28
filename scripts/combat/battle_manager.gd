@@ -103,7 +103,12 @@ var _match_over := false
 var _wins := {}            # Rooster -> rounds ganhos
 var _cooldowns := {}       # Rooster -> segundos até o próximo ataque ficar pronto
 var _start_transforms := {}  # Rooster -> posição inicial (cada round recomeça dali)
-var _empowered := {}       # Rooster -> AbilityData da Bicada Certeira esperando o próximo ataque
+var _empowered := {}
+var _in_break := true       # Intervalo entre rounds (inclui o "ROUND 1"): dá para usar item de luta.
+var _fight_item_used := false
+var _queued_item: ItemData
+var _last_bet := 0
+var _last_player_won := false       # Rooster -> AbilityData da Bicada Certeira esperando o próximo ataque
 
 
 func _ready() -> void:
@@ -154,6 +159,8 @@ func _ready() -> void:
 	hud.back_to_coop_pressed.connect(_on_back_to_coop)
 	hud.bet_confirmed.connect(_on_bet_confirmed)
 	hud.bet_cancelled.connect(_on_bet_cancelled)
+	hud.heal_item_pressed.connect(use_heal_item)
+	hud.item_pressed.connect(use_fight_item)
 	if camera is ArenaCamera:
 		(camera as ArenaCamera).set_targets([player_rooster, enemy_rooster])
 	if not player_data.can_fight(rules.max_fatigue):
@@ -221,6 +228,9 @@ func _game_state() -> Node:
 
 
 func start_match() -> void:
+	var gs := _game_state()
+	if gs:
+		gs.heal_uses_left = gs.HEAL_USES_PER_BREAK  # Curas: até 2 por intervalo entre lutas.
 	_wins[player_rooster] = 0
 	_wins[enemy_rooster] = 0
 	round_number = 0
@@ -248,8 +258,16 @@ func start_round() -> void:
 	hud.set_round(round_number)
 	hud.set_time(round_time_left)
 	hud.set_ability_ready(false)
+	_refresh_item_hint()
 	hud.flash_message("ROUND %d" % round_number, Color.WHITE, 0.9)
-	await get_tree().create_timer(1.0).timeout
+	# Com item de luta no Bolso, o intervalo antes do round dura mais para dar tempo de usar.
+	await get_tree().create_timer(rules.pre_round_with_item if fight_item() else 1.0).timeout
+	_in_break = false
+	if _queued_item:
+		_apply_fight_item(_queued_item)
+		_queued_item = null
+	_fight_item_used = false  # Novo intervalo, novo uso (no próximo intervalo).
+	_refresh_item_hint()
 	hud.flash_message("LUTEM!", Color(1.0, 0.85, 0.2), 0.6)
 	for rooster: Rooster in [player_rooster, enemy_rooster]:
 		rooster.fighting = true
@@ -320,6 +338,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			if not _betting:
 				try_activate_ability(player_rooster)
+		KEY_F:
+			use_fight_item()
 		KEY_1, KEY_2, KEY_3:
 			if _choosing:
 				_on_ability_chosen(event.keycode - KEY_1)
@@ -382,6 +402,55 @@ static func roll_attack_forced_hit(stats: RoosterStats, match_rules: MatchRules)
 
 
 # --- Habilidades ---------------------------------------------------------------
+
+# --- Itens (Fase 6) ------------------------------------------------------------
+
+## Item de luta do Bolso que a tecla F usa (o primeiro que houver), ou null.
+func fight_item() -> ItemData:
+	return ItemCatalog.first_owned(_game_state(), ItemData.Kind.FIGHT)
+
+
+## Pode usar item de luta agora? Só no intervalo entre rounds (inclui o "ROUND 1") e 1 vez por round.
+func can_use_fight_item() -> bool:
+	return _in_break and round_number > 0 and not _match_over and not _fight_item_used and fight_item() != null
+
+
+## Usa o item de luta: sai do Bolso agora e o efeito entra quando o round começar.
+func use_fight_item() -> bool:
+	if not can_use_fight_item():
+		return false
+	var item := fight_item()
+	_game_state().remove_item(item.id)
+	_fight_item_used = true
+	_queued_item = item
+	hud.flash_message("%s!\nentra no começo do round" % item.display_name, item.effect.color if item.effect else Color.WHITE, 1.0)
+	_refresh_item_hint()
+	return true
+
+
+func _apply_fight_item(item: ItemData) -> void:
+	if item.effect:
+		player_rooster.status.apply_status(item.effect.duplicate())
+
+
+func _refresh_item_hint() -> void:
+	var item := fight_item()
+	if item == null:
+		hud.set_item_hint("")
+		return
+	var count: int = _game_state().item_count(item.id)
+	var state := "pronto" if can_use_fight_item() else ("usado neste round" if _fight_item_used else "só entre rounds")
+	hud.set_item_hint("F: %s ×%d (%s)" % [item.display_name, count, state])
+
+
+## Usa uma cura (Vitamina) na tela de resultado: alivia o cansaço e redesenha o resultado
+## (se o galo deixou de estar esgotado, "Próxima luta" volta).
+func use_heal_item() -> String:
+	var text := ItemCatalog.use_heal(_game_state(), player_data)
+	_show_result()
+	hud.set_result_message(text)
+	return text
+
 
 func ability_of(rooster: Rooster) -> AbilityData:
 	return player_ability if rooster == player_rooster else enemy_ability
@@ -454,6 +523,8 @@ func _end_round_by_time() -> void:
 ## winner = null quando empata (o round não conta para ninguém).
 func _finish_round(winner: Rooster, reason: RoundEndReason, ends_match: bool) -> void:
 	_clear_effects()
+	_in_break = not ends_match
+	_refresh_item_hint()
 	_last_round_reason = reason
 	round_finished.emit(winner, reason)
 	var headline: String = {RoundEndReason.KNOCKOUT: "NOCAUTE!", RoundEndReason.TIME_LEAD: "TEMPO!",
@@ -517,9 +588,9 @@ func _finish_match(winner: Rooster, forced_result := -1) -> void:
 			last_reputation_change += arena_data.completion_reputation
 	if game_state:
 		game_state.settle_bet(last_winnings, last_reputation_change)
-	hud.show_result_screen(result, _wins[player_rooster], _wins[enemy_rooster], bet,
-		last_winnings, last_reputation_change, _result_extra_text(winner == player_rooster),
-		arena_data != null, arena_completed, player_data.can_fight(rules.max_fatigue))
+	_last_bet = bet
+	_last_player_won = winner == player_rooster
+	_show_result()
 	if not _is_test_run:
 		var save_manager := get_node_or_null("/root/SaveManager")
 		if save_manager:
@@ -534,6 +605,17 @@ static func match_result_for(player_won: bool, decided_by_knockout: bool) -> Mat
 	if player_won:
 		return MatchResult.WIN_KNOCKOUT if decided_by_knockout else MatchResult.WIN_POINTS
 	return MatchResult.LOSS_TOTAL if decided_by_knockout else MatchResult.LOSS_PARTIAL
+
+
+func _show_result() -> void:
+	var gs := _game_state()
+	var heal := ItemCatalog.first_owned(gs, ItemData.Kind.HEAL)
+	var heal_text := ""
+	if heal and gs.heal_uses_left > 0:
+		heal_text = "Usar %s (×%d)" % [heal.display_name, gs.item_count(heal.id)]
+	hud.show_result_screen(result, _wins[player_rooster], _wins[enemy_rooster], _last_bet,
+		last_winnings, last_reputation_change, _result_extra_text(_last_player_won),
+		arena_data != null, arena_completed, player_data.can_fight(rules.max_fatigue), heal_text)
 
 
 func _result_extra_text(player_won: bool) -> String:

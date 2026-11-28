@@ -6,6 +6,6 @@
 script = ExtResource("1_jgw8o")
 id = &"feed_corn"
 display_name = "Ração de Milho"
-description = "Ração simples. Enche o papo do galo (+35 de saciedade)."
+description = "Ração simples de milho quebrado. Enche o papo do galo."
 shops = Array[StringName]([&"farm_store"])
 satiety_gain = 35.0

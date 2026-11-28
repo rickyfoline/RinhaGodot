@@ -46,6 +46,10 @@ extends Resource
 ## Desgaste permanente somado depois de cada luta (nunca volta).
 @export var wear_per_match: float = 4.0
 
+@export_group("Itens")
+## Duração do "ROUND X" quando o jogador tem item de luta (tempo para apertar F).
+@export var pre_round_with_item: float = 2.0
+
 @export_group("Saciedade")
 ## Saciedade perdida a cada luta (vença ou perca).
 @export var satiety_per_match: float = 25.0

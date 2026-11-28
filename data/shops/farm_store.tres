@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ShopData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_m3nxy"]
+[ext_resource type="Resource" path="res://data/items/feed_corn.tres" id="2_rg1uk"]
+[ext_resource type="Resource" path="res://data/items/feed_plus.tres" id="3_yqk4f"]
+[ext_resource type="Resource" path="res://data/items/vitamin.tres" id="4_dq0ln"]
+[ext_resource type="Resource" path="res://data/items/pepper.tres" id="5_ta5hu"]
+[ext_resource type="Script" path="res://scripts/shops/shop_data.gd" id="6_jp0st"]
+
+[resource]
+script = ExtResource("6_jp0st")
+id = &"farm_store"
+display_name = "Loja Agro"
+greeting = "\"Bom dia, freguês! Ração, vitamina e um tempero pro seu galo.\""
+items = Array[ExtResource("1_m3nxy")]([ExtResource("2_rg1uk"), ExtResource("3_yqk4f"), ExtResource("4_dq0ln"), ExtResource("5_ta5hu")])

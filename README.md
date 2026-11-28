@@ -122,3 +122,19 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - Pátio de teste: abra `scenes/characters/character_playground.tscn` e aperte **F6** (caixotes para pular; 1 = Herdeiro, 2 = Zé Ninguém; botão direito + mouse gira a câmera).
 - Para animar outro VoxelCharacter: adicione um nó `Node` com o script `character_animator.gd`, aponte `Character` para o modelo e `Body` para o `CharacterBody3D` que anda.
 - Teste: `godot --headless --path . --script res://tests/test_character_motion.gd` deve imprimir `CHARACTER_MOTION_OK`.
+
+## Fase 6 — Loja Agro
+
+- No Comércio, aperte **E** na porta da **Loja Agro**. Ir à loja no meio da arena não zera o progresso. Buteco e Banca seguem "em breve".
+- Tela de loja genérica (`scripts/shops/shop_screen.gd` + `ShopData`): lista, detalhe do item, confirmação "Comprar X por R$Y?", avisos de saldo insuficiente e Bolso cheio. As outras lojas usam a mesma tela com outro `.tres` em `data/shops/`.
+- Itens (`data/items/`, editáveis no Inspector):
+
+| Item | Preço | Efeito |
+|---|---|---|
+| Ração de Milho | R$5 | Saciedade +35 (no galinheiro) |
+| Ração Reforçada | R$12 | Saciedade +70 (no galinheiro) |
+| Vitamina do Galo | R$15 | Cansaço −30, até 2 usos entre uma luta e outra (no galinheiro ou na tela de resultado) |
+| Pimenta Malagueta | R$10 | Força +30% por 8 s. Na luta, tecla **F** entre rounds (também no "ROUND 1"), 1 vez por intervalo |
+
+- A Vitamina deixa continuar a arena sem voltar ao galinheiro (que zera a arena). Se o galo terminou esgotado, usar a Vitamina no resultado traz de volta "Próxima luta".
+- Teste: `godot --headless --path . --script res://tests/test_shop.gd` deve imprimir `LOJA_OK`.

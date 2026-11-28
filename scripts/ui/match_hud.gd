@@ -13,6 +13,10 @@ signal ability_chosen(index: int)
 signal next_match_pressed
 signal back_to_coop_pressed
 signal go_to_world_pressed
+## Botão "Usar Vitamina" na tela de resultado.
+signal heal_item_pressed
+## Clique no texto do item de luta (o mesmo que a tecla F).
+signal item_pressed
 ## Janela de aposta (Fase 5).
 signal bet_confirmed(amount: int)
 signal bet_cancelled
@@ -318,13 +322,14 @@ var result_panel: PanelContainer
 ## Painel final: tipo de vitória/derrota, placar, aposta e os dois botões.
 func show_result_screen(match_result: BattleManager.MatchResult, player_wins: int, enemy_wins: int,
 		bet: int, payout: int, reputation_change := 0, extra := "", in_arena := false,
-		arena_completed := false, can_fight_again := true) -> void:
+		arena_completed := false, can_fight_again := true, heal_text := "") -> void:
 	var won := match_result <= BattleManager.MatchResult.WIN_POINTS
 	var color := Color(1.0, 0.85, 0.2) if won else Color(0.95, 0.4, 0.35)
 	ability_button.hide()
 	hint_label.hide()
 	result_label.hide()
 	if result_panel:
+		remove_child(result_panel)  # libera o nome "ResultPanel" para o painel novo
 		result_panel.queue_free()
 	result_panel = PanelContainer.new()
 	result_panel.name = "ResultPanel"
@@ -377,7 +382,53 @@ func show_result_screen(match_result: BattleManager.MatchResult, player_wins: in
 	if not can_fight_again:
 		entries = entries.filter(func(e: Array) -> bool: return e[1] != next_match_pressed)
 	_add_buttons(buttons, entries)
+	if heal_text != "":
+		var heal_row := HBoxContainer.new()
+		heal_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.add_child(heal_row)
+		_add_buttons(heal_row, [[heal_text, heal_item_pressed]])
+		heal_row.get_child(0).name = "HealButton"
+	_result_message = Label.new()
+	_result_message.name = "ResultMessage"
+	_result_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_label(_result_message, 20)
+	_result_message.add_theme_color_override("font_color", Color(0.75, 1.0, 0.6))
+	box.add_child(_result_message)
 	_pop_in(result_panel)
+
+
+var _result_message: Label
+
+
+## Texto embaixo dos botões do resultado (ex.: efeito da Vitamina).
+func set_result_message(text: String) -> void:
+	if _result_message:
+		_result_message.text = text
+
+
+var item_hint: Button
+
+
+## Texto do item de luta ("F: Pimenta ×2 (pronto)"). Vazio esconde.
+func set_item_hint(text: String) -> void:
+	if item_hint == null:
+		item_hint = Button.new()
+		item_hint.name = "ItemHint"
+		item_hint.flat = true
+		item_hint.focus_mode = Control.FOCUS_NONE
+		item_hint.add_theme_font_size_override("font_size", 20)
+		item_hint.add_theme_color_override("font_color", Color(1.0, 0.75, 0.5))
+		item_hint.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.03))
+		item_hint.add_theme_constant_override("outline_size", 6)
+		item_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		item_hint.offset_left = -300
+		item_hint.offset_right = 300
+		item_hint.offset_top = -150
+		item_hint.offset_bottom = -116
+		item_hint.pressed.connect(func() -> void: item_pressed.emit())
+		add_child(item_hint)
+	item_hint.text = text
+	item_hint.visible = text != ""
 
 
 ## Tela quando o galo chega com a fadiga no máximo: não dá para lutar, só sair.
@@ -387,6 +438,7 @@ func show_exhausted_screen(rooster_name: String, retired: bool, in_arena: bool) 
 	result_label.hide()
 	hide_bet_modal()
 	if result_panel:
+		remove_child(result_panel)  # libera o nome "ResultPanel" para o painel novo
 		result_panel.queue_free()
 	var color := Color(0.95, 0.45, 0.4)
 	result_panel = PanelContainer.new()

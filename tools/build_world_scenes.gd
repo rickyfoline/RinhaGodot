@@ -21,17 +21,54 @@ func _own(node: Node, root: Node) -> void:
 		_own(child, root)
 
 
+func _item(id: String, display: String, desc: String, price: int, kind: ItemData.Kind, shops: Array[StringName]) -> ItemData:
+	var item := ItemData.new()
+	item.id = StringName(id)
+	item.display_name = display
+	item.description = desc
+	item.price = price
+	item.kind = kind
+	item.shops = shops
+	return item
+
+
 func _build_items() -> void:
-	var feed := ItemData.new()
-	feed.id = &"feed_corn"
-	feed.display_name = "Ração de Milho"
-	feed.description = "Ração simples. Enche o papo do galo (+35 de saciedade)."
-	feed.price = 5
-	feed.kind = ItemData.Kind.FEED
-	var shops: Array[StringName] = [&"farm_store"]
-	feed.shops = shops
+	var agro: Array[StringName] = [&"farm_store"]
+	var feed := _item("feed_corn", "Ração de Milho", "Ração simples de milho quebrado. Enche o papo do galo.", 5, ItemData.Kind.FEED, agro)
 	feed.satiety_gain = 35.0
 	ResourceSaver.save(feed, "res://data/items/feed_corn.tres")
+	var feed_plus := _item("feed_plus", "Ração Reforçada", "Milho, farelo e cálcio. Enche quase o papo inteiro.", 12, ItemData.Kind.FEED, agro)
+	feed_plus.satiety_gain = 70.0
+	ResourceSaver.save(feed_plus, "res://data/items/feed_plus.tres")
+	var vitamin := _item("vitamin", "Vitamina do Galo", "Tônico de vitaminas. Tira o cansaço sem precisar voltar ao galinheiro (a arena não zera).", 15, ItemData.Kind.HEAL, agro)
+	vitamin.tiredness_relief = 30.0
+	ResourceSaver.save(vitamin, "res://data/items/vitamin.tres")
+
+	var pepper_status := StatusEffect.new()
+	pepper_status.id = &"pepper"
+	pepper_status.display_name = "Pimenta"
+	pepper_status.description = "Bate mais forte por um tempo."
+	pepper_status.color = Color("e0412b")
+	pepper_status.attribute = RoosterStats.AttributeType.STRENGTH
+	pepper_status.modifier = StatusEffect.ModifierType.INCREASE
+	pepper_status.value = 30.0
+	pepper_status.duration = 8.0
+	ResourceSaver.save(pepper_status, "res://data/status/pepper.tres")
+	var fight_shops: Array[StringName] = [&"farm_store", &"bar"]
+	var pepper := _item("pepper", "Pimenta Malagueta", "Uma pimentinha no bico antes do round. O galo bate 30% mais forte por 8 segundos.", 10, ItemData.Kind.FIGHT, fight_shops)
+	pepper.effect = load("res://data/status/pepper.tres")
+	ResourceSaver.save(pepper, "res://data/items/pepper.tres")
+
+	var store := ShopData.new()
+	store.id = &"farm_store"
+	store.display_name = "Loja Agro"
+	store.greeting = "\"Bom dia, freguês! Ração, vitamina e um tempero pro seu galo.\""
+	var stock: Array[ItemData] = []
+	for id in ["feed_corn", "feed_plus", "vitamin", "pepper"]:
+		stock.append(load("res://data/items/%s.tres" % id))
+	store.items = stock
+	ResourceSaver.save(store, "res://data/shops/farm_store.tres")
+
 	var coop := CoopRules.new()
 	coop.feed_item = load("res://data/items/feed_corn.tres")
 	ResourceSaver.save(coop, "res://data/coop/coop_rules.tres")
@@ -119,6 +156,7 @@ func _build_hub() -> void:
 	hub.neighbor_look = load("res://data/characters/looks/nobody_look.tres")
 	hub.coop_rules = load("res://data/coop/coop_rules.tres")
 	hub.match_rules = load("res://data/combat/match_rules.tres")
+	hub.farm_store = load("res://data/shops/farm_store.tres")
 	var env_node := WorldEnvironment.new()
 	env_node.name = "WorldEnvironment"
 	var env := Environment.new()

@@ -27,6 +27,8 @@ const ARENA_SCENE := "res://scenes/combat/match_arena.tscn"
 @export var coop_rules: CoopRules
 ## Regras da luta (para mostrar o efeito da fome no galinheiro).
 @export var match_rules: MatchRules
+## Estoque da Loja Agro (Fase 6).
+@export var farm_store: ShopData
 @export var world_seed: int = 11
 ## false nos testes: não lê nem grava o save do jogador.
 @export var use_save: bool = true
@@ -41,6 +43,8 @@ const SPAWNS := {
 var interactables: Array[Interactable] = []
 ## Tela do galinheiro aberta (null = fechada).
 var coop_screen: CoopScreen
+## Tela de loja aberta (null = fechada).
+var shop_screen: ShopScreen
 
 var _rng := RandomNumberGenerator.new()
 var _xforms: Array[Transform3D] = []
@@ -104,6 +108,8 @@ func _on_used(item: Interactable) -> void:
 			_enter_arena()
 		&"coop":
 			open_coop()
+		&"farm_store":
+			open_shop(farm_store)
 			hud.refresh(_game_state(), farm_arena)
 		_:
 			hud.toast("%s: em breve!" % item.prompt)
@@ -111,7 +117,7 @@ func _on_used(item: Interactable) -> void:
 
 ## Galinheiro: voltar a ele zera o progresso da arena (regra do GDD) e abre a tela do slot.
 func open_coop() -> void:
-	if coop_screen:
+	if coop_screen or shop_screen:
 		return
 	ArenaRun.reset()
 	coop_screen = CoopScreen.new()
@@ -122,6 +128,28 @@ func open_coop() -> void:
 	add_child(coop_screen)
 	_set_player_enabled(false)
 	hud.show_prompt(null)
+
+
+## Abre a tela de uma loja (a arena não zera: sair para comprar mantém o progresso).
+func open_shop(shop: ShopData) -> void:
+	if shop_screen or coop_screen or shop == null:
+		return
+	shop_screen = ShopScreen.new()
+	shop_screen.shop = shop
+	shop_screen.closed.connect(_on_shop_closed)
+	add_child(shop_screen)
+	_set_player_enabled(false)
+	hud.show_prompt(null)
+
+
+func _on_shop_closed() -> void:
+	shop_screen = null
+	_set_player_enabled(true)
+	hud.show_prompt(player._target)
+	hud.refresh(_game_state(), farm_arena)
+	var save := get_node_or_null("/root/SaveManager") if use_save else null
+	if save:
+		save.save_game()
 
 
 func _on_coop_closed() -> void:
@@ -422,7 +450,7 @@ func _build_shops() -> void:
 		var door := _house(s[0], s[1], s[2], s[3], facing, s[6])
 		# Placa grande na fachada.
 		_sign(Vector3(s[0].x, s[1].y - 0.45, s[0].z + facing * (s[1].z * 0.5 + 0.15)), s[4], 52, Color("ffe9a0"))
-		_add_interactable(door, s[4], s[5], false)
+		_add_interactable(door, s[4], s[5], s[5] == &"farm_store")
 	# Mesinhas do buteco.
 	for x in [16.5, 20.5]:
 		_box(Vector3(x, 0.4, 1.8), Vector3(0.9, 0.8, 0.9), Color("d0d0d0"))

@@ -17,6 +17,7 @@ var _message: Label
 var _bars := {}  # nome -> ProgressBar
 var feed_button: Button
 var rest_button: Button
+var heal_button: Button
 var close_button: Button
 
 
@@ -29,7 +30,7 @@ func _ready() -> void:
 	add_child(shade)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 0)
+	panel.custom_minimum_size = Vector2(720, 0)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -62,8 +63,10 @@ func _ready() -> void:
 	box.add_child(buttons)
 	feed_button = _button("Alimentar")
 	rest_button = _button("Descansar")
+	heal_button = _button("Vitamina")
 	close_button = _button("Fechar (Esc)")
-	for b in [feed_button, rest_button, close_button]:
+	heal_button.pressed.connect(use_heal)
+	for b in [feed_button, rest_button, heal_button, close_button]:
 		buttons.add_child(b)
 	feed_button.pressed.connect(feed)
 	rest_button.pressed.connect(rest)
@@ -93,7 +96,7 @@ func _label(size: int, color: Color) -> Label:
 func _button(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(150, 46)
+	b.custom_minimum_size = Vector2(130, 46)
 	b.add_theme_font_size_override("font_size", 20)
 	return b
 
@@ -161,6 +164,9 @@ func refresh() -> void:
 	feed_button.text = "Alimentar (%s ×%d)" % [feed_name, feed_count()]
 	feed_button.disabled = feed_count() <= 0 or r.satiety >= 99.5
 	rest_button.disabled = r.tiredness <= 0.01
+	var heal := ItemCatalog.first_owned(_game_state, ItemData.Kind.HEAL)
+	heal_button.text = "%s ×%d" % [heal.display_name if heal else "Vitamina", _game_state.item_count(heal.id) if heal else 0]
+	heal_button.disabled = heal == null or r.tiredness <= 0.01 or _game_state.heal_uses_left <= 0
 
 
 func feed() -> void:
@@ -183,6 +189,12 @@ func rest() -> void:
 		return
 	var recovered := r.rest(rules.rest_recovery, rules.rest_satiety_cost)
 	_message.text = "%s descansou: cansaço −%d, saciedade −%d." % [r.nickname, roundi(recovered), roundi(rules.rest_satiety_cost)]
+	refresh()
+
+
+## Usa uma cura do Bolso (até 2 entre as lutas).
+func use_heal() -> void:
+	_message.text = ItemCatalog.use_heal(_game_state, rooster())
 	refresh()
 
 

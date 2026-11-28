@@ -1,50 +1,52 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/world/hub.gd" id="1_wmk6e"]
-[ext_resource type="Resource" path="res://data/world/farm_arena.tres" id="2_rf45f"]
-[ext_resource type="Resource" path="res://data/species/caipira.tres" id="3_3avw4"]
-[ext_resource type="Resource" path="res://data/characters/looks/nobody_look.tres" id="4_chw1s"]
-[ext_resource type="Resource" path="res://data/coop/coop_rules.tres" id="5_w2bw2"]
-[ext_resource type="Resource" path="res://data/combat/match_rules.tres" id="6_4dnkn"]
-[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="7_pjete"]
-[ext_resource type="Script" path="res://scripts/player/player.gd" id="8_igi13"]
-[ext_resource type="Script" path="res://scripts/characters/character_look.gd" id="9_8fw8b"]
-[ext_resource type="Resource" path="res://data/characters/looks/heir_look.tres" id="10_i374i"]
-[ext_resource type="Script" path="res://scripts/ui/hub_hud.gd" id="11_hmuya"]
+[ext_resource type="Script" path="res://scripts/world/hub.gd" id="1_rf45f"]
+[ext_resource type="Resource" path="res://data/world/farm_arena.tres" id="2_3avw4"]
+[ext_resource type="Resource" path="res://data/species/caipira.tres" id="3_chw1s"]
+[ext_resource type="Resource" path="res://data/characters/looks/nobody_look.tres" id="4_w2bw2"]
+[ext_resource type="Resource" path="res://data/coop/coop_rules.tres" id="5_4dnkn"]
+[ext_resource type="Resource" path="res://data/combat/match_rules.tres" id="6_pjete"]
+[ext_resource type="Resource" path="res://data/shops/farm_store.tres" id="7_igi13"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="8_8fw8b"]
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="9_i374i"]
+[ext_resource type="Script" path="res://scripts/characters/character_look.gd" id="10_hmuya"]
+[ext_resource type="Resource" path="res://data/characters/looks/heir_look.tres" id="11_qjnbt"]
+[ext_resource type="Script" path="res://scripts/ui/hub_hud.gd" id="12_42iej"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_qjnbt"]
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_oc0ke"]
 sky_top_color = Color(0.30980393, 0.56078434, 0.8392157, 1)
 sky_horizon_color = Color(0.7372549, 0.8509804, 0.9372549, 1)
 ground_horizon_color = Color(0.7372549, 0.8509804, 0.9372549, 1)
 
-[sub_resource type="Sky" id="Sky_42iej"]
-sky_material = SubResource("ProceduralSkyMaterial_qjnbt")
+[sub_resource type="Sky" id="Sky_qm38n"]
+sky_material = SubResource("ProceduralSkyMaterial_oc0ke")
 
-[sub_resource type="Environment" id="Environment_oc0ke"]
+[sub_resource type="Environment" id="Environment_6ie0l"]
 background_mode = 2
-sky = SubResource("Sky_42iej")
+sky = SubResource("Sky_qm38n")
 ambient_light_source = 3
 ambient_light_energy = 0.5
 tonemap_mode = 2
 
-[node name="Hub" type="Node3D" unique_id=1609927786]
-script = ExtResource("1_wmk6e")
-farm_arena = ExtResource("2_rf45f")
-starter_species = ExtResource("3_3avw4")
-neighbor_look = ExtResource("4_chw1s")
-coop_rules = ExtResource("5_w2bw2")
-match_rules = ExtResource("6_4dnkn")
+[node name="Hub" type="Node3D" unique_id=796946073]
+script = ExtResource("1_rf45f")
+farm_arena = ExtResource("2_3avw4")
+starter_species = ExtResource("3_chw1s")
+neighbor_look = ExtResource("4_w2bw2")
+coop_rules = ExtResource("5_4dnkn")
+match_rules = ExtResource("6_pjete")
+farm_store = ExtResource("7_igi13")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1108958516]
-environment = SubResource("Environment_oc0ke")
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=177050282]
+environment = SubResource("Environment_6ie0l")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=552095130]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1460178931]
 transform = Transform3D(0.81915206, 0.43938506, -0.36868784, 0, 0.64278764, 0.76604444, 0.57357645, -0.62750685, 0.5265408, 0, 0, 0)
 shadow_enabled = true
 
-[node name="Player" type="CharacterBody3D" parent="." unique_id=835298499 instance=ExtResource("7_pjete")]
-script = ExtResource("8_igi13")
-looks = Array[ExtResource("9_8fw8b")]([ExtResource("10_i374i"), ExtResource("10_i374i"), ExtResource("4_chw1s")])
+[node name="Player" type="CharacterBody3D" parent="." unique_id=745553508 instance=ExtResource("8_8fw8b")]
+script = ExtResource("9_i374i")
+looks = Array[ExtResource("10_hmuya")]([ExtResource("11_qjnbt"), ExtResource("11_qjnbt"), ExtResource("4_w2bw2")])
 
-[node name="HubHud" type="CanvasLayer" parent="." unique_id=1699412489]
-script = ExtResource("11_hmuya")
+[node name="HubHud" type="CanvasLayer" parent="." unique_id=955968018]
+script = ExtResource("12_42iej")

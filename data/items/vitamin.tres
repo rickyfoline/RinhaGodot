@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_py5ix"]
+
+[resource]
+script = ExtResource("1_py5ix")
+id = &"vitamin"
+display_name = "Vitamina do Galo"
+description = "Tônico de vitaminas. Tira o cansaço sem precisar voltar ao galinheiro (a arena não zera)."
+price = 15
+kind = 1
+shops = Array[StringName]([&"farm_store"])
+tiredness_relief = 30.0

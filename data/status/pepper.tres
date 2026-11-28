@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StatusEffect" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/status_effect.gd" id="1_equoq"]
+
+[resource]
+script = ExtResource("1_equoq")
+id = &"pepper"
+display_name = "Pimenta"
+description = "Bate mais forte por um tempo."
+color = Color(0.8784314, 0.25490198, 0.16862746, 1)
+attribute = 2
+value = 30.0
+duration = 8.0
