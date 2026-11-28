@@ -99,6 +99,43 @@ func _init() -> void:
 	arena_scene.queue_free()
 	await _frames(3)
 
+	# --- Galo esgotado na arena: tem saída ---
+	var tired := RoosterData.create(caipira, "Esgotado")
+	tired.tiredness = 60.0
+	tired.wear = 40.0
+	BattleManager.next_player_data = tired
+	BattleManager.next_arena = load("res://data/world/farm_arena.tres")
+	arena_scene = load("res://scenes/combat/match_arena.tscn").instantiate()
+	root.add_child(arena_scene)
+	await _frames(5)
+	bm = arena_scene.get_node("BattleManager") as BattleManager
+	var panel := bm.hud.get_node_or_null("ExhaustedPanel")
+	_check(panel != null, "galo esgotado vê a tela GALO ESGOTADO")
+	if panel:
+		_check(panel.find_child("Voltar*", true, false) is Button and panel.find_child("Ir*", true, false) is Button, "tela tem Voltar ao galinheiro e Ir ao mundo")
+	_check(not bm._choosing and not bm._betting, "não abre escolha de habilidade nem aposta")
+	# Resultado com o galo esgotado no fim: some o botão de lutar de novo.
+	tired.tiredness = 0.0
+	bm._is_test_run = true
+	bm._wins = {bm.player_rooster: 0, bm.enemy_rooster: 2}
+	bm.player_rooster.current_fatigue = 100.0
+	bm._finish_match(bm.enemy_rooster)
+	await _frames(2)
+	var result_panel := bm.hud.get_node_or_null("ResultPanel")
+	_check(result_panel != null and result_panel.find_child("Pr*xima*", true, false) == null, "resultado esgotado não oferece Próxima luta")
+	_check(result_panel != null and result_panel.find_child("Voltar*", true, false) != null, "resultado esgotado oferece Voltar ao galinheiro")
+	# "Voltar ao galinheiro" leva ao quintal com a tela do galinheiro aberta.
+	bm._on_back_to_coop()
+	await _frames(20)
+	var hub := current_scene as Hub
+	_check(hub != null and hub.coop_screen != null, "Voltar ao galinheiro abre a tela do galinheiro no quintal")
+	if hub:
+		hub.use_save = false
+		if hub.coop_screen:
+			hub.coop_screen.close()
+		hub.queue_free()
+	await _frames(3)
+
 	# --- Tela do galinheiro ---
 	gs.reset_new_game()
 	var pet := RoosterData.create(caipira, "Carijó")

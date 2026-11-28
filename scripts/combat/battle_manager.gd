@@ -156,6 +156,9 @@ func _ready() -> void:
 	hud.bet_cancelled.connect(_on_bet_cancelled)
 	if camera is ArenaCamera:
 		(camera as ArenaCamera).set_targets([player_rooster, enemy_rooster])
+	if not player_data.can_fight(rules.max_fatigue):
+		_show_exhausted()
+		return
 	_choosing = true
 	hud.show_ability_picker(player_abilities, clampi(last_choice, 0, player_abilities.size() - 1))
 
@@ -171,12 +174,18 @@ func _on_ability_chosen(index: int) -> void:
 	_open_bet()
 
 
+## Galo esgotado (fadiga no máximo): não luta. Mostra a saída para o galinheiro ou o mundo.
+func _show_exhausted() -> void:
+	_choosing = false
+	hud.hide_ability_picker()
+	hud.show_exhausted_screen(player_rooster.display_name(), player_data.wear >= rules.max_fatigue - 0.001,
+		arena_data != null)
+
+
 ## Janela de aposta (Fase 5). Confirmar começa a luta; Cancelar volta à escolha da habilidade.
 func _open_bet() -> void:
 	if not player_data.can_fight(rules.max_fatigue):
-		# Galo esgotado: não pode lutar (fadiga no máximo).
-		_choosing = true
-		hud.flash_message("SEU GALO ESTÁ ESGOTADO\nprecisa descansar", Color(0.95, 0.45, 0.4), 2.5)
+		_show_exhausted()
 		return
 	var game_state := _game_state()
 	if _is_test_run and game_state and game_state.money <= 0:
@@ -510,7 +519,7 @@ func _finish_match(winner: Rooster, forced_result := -1) -> void:
 		game_state.settle_bet(last_winnings, last_reputation_change)
 	hud.show_result_screen(result, _wins[player_rooster], _wins[enemy_rooster], bet,
 		last_winnings, last_reputation_change, _result_extra_text(winner == player_rooster),
-		arena_data != null, arena_completed)
+		arena_data != null, arena_completed, player_data.can_fight(rules.max_fatigue))
 	if not _is_test_run:
 		var save_manager := get_node_or_null("/root/SaveManager")
 		if save_manager:

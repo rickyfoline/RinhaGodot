@@ -56,9 +56,12 @@ func _ready() -> void:
 	_rng.seed = world_seed
 	_ensure_game_started()
 	_build_world()
+	var arrived_at_coop := spawn_point == &"coop"
 	_place_player()
 	player.interactable_changed.connect(hud.show_prompt)
 	hud.refresh(_game_state(), farm_arena)
+	if arrived_at_coop:
+		open_coop.call_deferred()  # "Voltar ao galinheiro" na luta já abre a tela do galinheiro.
 
 
 func _game_state() -> Node:
