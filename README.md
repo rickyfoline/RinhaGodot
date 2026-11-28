@@ -59,3 +59,13 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - `scripts/roosters/rooster.gd` + `scenes/roosters/rooster.tscn`: o galo do protótipo, agora lendo a espécie e com status acima da cabeça.
 - Vitrine: `scenes/roosters/rooster_showcase.tscn` (F6). Tecla 1 = Fúria, 2 = Sangramento, Espaço = limpar.
 - Teste: `godot --headless --path . --script res://tests/test_phase3.gd` deve imprimir `FASE3_OK`.
+
+## Fase 4 — Combate (parte 1)
+
+- `scenes/combat/match_arena.tscn`: a luta do protótipo (arena voxel, câmera, rounds, mana, 3 habilidades). Aperte **F6** nela para lutar: teclas 1/2/3 escolhem a habilidade, Espaço ativa, R reinicia.
+- `scripts/combat/battle_manager.gd`: usa o `RoosterData` do jogador (estrelas = +10 de mana inicial cada) e um `OpponentProfile`. Fúria e Sangramento agora são status. Enums `RoundEndReason` e `MatchResult` (nocaute 100%, pontos 75%, derrota parcial 10%, derrota total 0%).
+- `scripts/combat/opponent_profile.gd` + `data/opponents/`: Zé do Brejo (Afobado, Fúria), Tião Espora (Esperto, Esporada), Coronel Bento (Mestre, Combatente, Bicada Certeira). Para testar outro oponente, troque o `Default Opponent` do BattleManager no Inspector.
+- `scripts/combat/enemy_ai.gd`: a IA escolhe a hora da habilidade (guarda mana quando está ganhando, usa para terminar, no desespero ou no fim do round).
+- `scripts/ui/match_hud.gd`: tela de resultado com o tipo de vitória/derrota, a aposta e os botões "Próxima luta" e "Voltar ao galinheiro".
+- Teste: `godot --headless --path . --script res://tests/test_phase4.gd` deve imprimir `FASE4_OK`.
+- Simulação de equilíbrio: `godot --headless --path . --script res://tests/sim_matches.gd` (variáveis N, OPP e PLAYER).

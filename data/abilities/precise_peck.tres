@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AbilityData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+display_name = "Bicada Certeira"
+description = "O próximo ataque sai na hora, sempre acerta e causa 1,7× o dano. Boa para fechar a luta."
+kind = 0
+mana_cost = 100.0
+color = Color(1, 0.82, 0.2, 1)
+damage_multiplier = 1.7

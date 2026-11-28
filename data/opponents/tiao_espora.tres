@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="OpponentProfile" format=3]
+
+[ext_resource type="Resource" path="res://data/abilities/spur_slash.tres" id="1_sxs4o"]
+[ext_resource type="Script" path="res://scripts/combat/opponent_profile.gd" id="2_bh5hi"]
+[ext_resource type="Resource" path="res://data/species/caipira.tres" id="3_eanww"]
+
+[resource]
+script = ExtResource("2_bh5hi")
+display_name = "Tião Espora"
+species = ExtResource("3_eanww")
+ability = ExtResource("1_sxs4o")

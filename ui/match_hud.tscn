@@ -1,0 +1,101 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/match_hud.gd" id="1_hud"]
+
+[node name="MatchHud" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="TopBar" type="MarginContainer" parent="."]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 110.0
+grow_horizontal = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 32
+
+[node name="Row" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+
+[node name="PlayerPanel" type="VBoxContainer" parent="TopBar/Row"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+
+[node name="PlayerName" type="Label" parent="TopBar/Row/PlayerPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Você"
+
+[node name="PlayerHealthBar" type="ProgressBar" parent="TopBar/Row/PlayerPanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="PlayerHealthText" type="Label" parent="TopBar/Row/PlayerPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "130 / 130"
+
+[node name="Spacer" type="Control" parent="TopBar/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="EnemyPanel" type="VBoxContainer" parent="TopBar/Row"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+
+[node name="EnemyName" type="Label" parent="TopBar/Row/EnemyPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Oponente"
+horizontal_alignment = 2
+
+[node name="EnemyHealthBar" type="ProgressBar" parent="TopBar/Row/EnemyPanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+value = 100.0
+fill_mode = 1
+show_percentage = false
+
+[node name="EnemyHealthText" type="Label" parent="TopBar/Row/EnemyPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "130 / 130"
+horizontal_alignment = 2
+
+[node name="ResultLabel" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -400.0
+offset_top = -230.0
+offset_right = 400.0
+offset_bottom = -30.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "NOCAUTE!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HintLabel" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -56.0
+offset_right = 300.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "R: reiniciar a luta"
+horizontal_alignment = 1

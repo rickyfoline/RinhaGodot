@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="OpponentProfile" format=3]
+
+[ext_resource type="Resource" path="res://data/abilities/rage.tres" id="1_lhdf5"]
+[ext_resource type="Script" path="res://scripts/combat/opponent_profile.gd" id="2_pqn3p"]
+[ext_resource type="Resource" path="res://data/species/caipira.tres" id="3_n0vpr"]
+
+[resource]
+script = ExtResource("2_pqn3p")
+display_name = "Zé do Brejo"
+species = ExtResource("3_n0vpr")
+ability = ExtResource("1_lhdf5")
+ai_level = 0

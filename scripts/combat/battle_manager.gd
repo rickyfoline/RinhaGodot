@@ -1,0 +1,416 @@
+class_name BattleManager
+extends Node
+## Gerenciador da luta.
+##
+## Fluxo:
+##  1. Tela de escolha da habilidade (teclas 1, 2, 3).
+##  2. Rounds de até 30 s (MatchRules). O round acaba por nocaute ou tempo esgotado
+##     (aí ganha quem tiver maior % de vida). Melhor de 3.
+##  3. A mana começa em 0 e enche sozinha. Com mana para o custo da habilidade,
+##     Espaço (ou o botão) ativa a habilidade e gasta só o custo dela. A mana que sobra passa para o próximo
+##     round (MatchRules.mana_carries_over). O oponente usa a dele sozinho.
+##
+## Os galos andam sozinhos pela arena (rooster.gd). Aqui decidimos QUANDO cada um ataca,
+## calculamos o dano (fórmula A do GDD 13.1) e cuidamos de rounds, mana e habilidades.
+##
+## Fase 4: o galo do jogador vem de um RoosterData (estrelas = mana inicial) e o
+## oponente de um OpponentProfile, com IA que escolhe a hora da habilidade (EnemyAi).
+## Fúria e Sangramento agora são status (StatusController do galo).
+
+## Por que o round acabou.
+enum RoundEndReason { KNOCKOUT, TIME_LEAD, TIME_DRAW }
+## Resultado da luta para o jogador (decide o pagamento da aposta, GDD seção 4).
+enum MatchResult {
+	WIN_KNOCKOUT,  ## Venceu o round decisivo por nocaute: leva 100% do montante.
+	WIN_POINTS,    ## Venceu no tempo (por saldo de vida): leva 75%.
+	LOSS_PARTIAL,  ## Perdeu sem ser nocauteado no round decisivo: recebe 10%.
+	LOSS_TOTAL,    ## Perdeu por nocaute no round decisivo: perde tudo.
+}
+
+## Quanto do montante da aposta o jogador recebe em cada resultado.
+const PAYOUT := {
+	MatchResult.WIN_KNOCKOUT: 1.0,
+	MatchResult.WIN_POINTS: 0.75,
+	MatchResult.LOSS_PARTIAL: 0.1,
+	MatchResult.LOSS_TOTAL: 0.0,
+}
+
+## Emitido no fim da luta, com o vencedor e o resultado para o jogador.
+signal match_finished(winner: Rooster, result: MatchResult)
+## Emitido no fim de cada round.
+signal round_finished(winner: Rooster, reason: RoundEndReason)
+
+## Na hora do impacto, o golpe só acerta se o oponente ainda estiver até
+## (alcance × este valor) de distância. Senão, conta como esquiva.
+const IMPACT_RANGE_TOLERANCE := 1.6
+
+## Lembra a última habilidade escolhida quando a luta é reiniciada com R.
+static var last_choice := 0
+## Quem preparar a luta (mundo, Fase 7) preenche antes de trocar de cena.
+## Vazio = usa os campos do Inspector (bom para testar a cena sozinha com F6).
+static var next_player_data: RoosterData
+static var next_opponent: OpponentProfile
+
+## Status usados pelas habilidades (a habilidade ajusta força e duração).
+const RAGE_STATUS := preload("res://data/status/rage.tres")
+const BLEED_STATUS := preload("res://data/status/bleed.tres")
+
+@export var rules: MatchRules
+@export var player_rooster: Rooster
+@export var enemy_rooster: Rooster
+@export var hud: MatchHud
+@export var camera: Camera3D
+## Cenário voxel. Define até onde os galos podem andar.
+@export var arena: VoxelArena
+
+@export_group("Lutadores")
+## Espécie do jogador quando não há RoosterData (testar a cena com F6).
+@export var default_player_species: RoosterSpecies
+## Oponente quando ninguém preencheu `next_opponent`.
+@export var default_opponent: OpponentProfile
+
+@export_group("Habilidades")
+## Habilidades que o jogador pode escolher (na ordem das teclas 1, 2, 3).
+@export var player_abilities: Array[AbilityData] = []
+
+var player_data: RoosterData
+var opponent: OpponentProfile
+var enemy_ability: AbilityData
+var enemy_ai: EnemyAi
+## Último resultado (para a tela final e para a economia da Fase 5).
+var result: MatchResult
+var _last_round_reason: RoundEndReason
+
+var player_ability: AbilityData
+var round_number := 0
+var round_time_left := 0.0
+
+var _running := false
+var _choosing := false
+var _match_over := false
+var _wins := {}            # Rooster -> rounds ganhos
+var _cooldowns := {}       # Rooster -> segundos até o próximo ataque ficar pronto
+var _start_transforms := {}  # Rooster -> posição inicial (cada round recomeça dali)
+var _empowered := {}       # Rooster -> AbilityData da Bicada Certeira esperando o próximo ataque
+
+
+func _ready() -> void:
+	player_data = next_player_data
+	if player_data == null:
+		player_data = RoosterData.create(default_player_species, "Você")
+	opponent = next_opponent if next_opponent else default_opponent
+	next_player_data = null
+	next_opponent = null
+	enemy_ability = opponent.ability
+	enemy_ai = EnemyAi.new(opponent.ai_level)
+	player_rooster.setup(player_data)
+	enemy_rooster.setup(opponent.build_rooster_data())
+	player_rooster.opponent = enemy_rooster
+	enemy_rooster.opponent = player_rooster
+	var radius := arena.fight_radius() if arena else 4.5
+	for rooster: Rooster in [player_rooster, enemy_rooster]:
+		rooster.arena_radius = radius
+		rooster.face_opponent_now()
+		_start_transforms[rooster] = rooster.global_transform
+		rooster.fighting = false
+	hud.setup(player_rooster, enemy_rooster)
+	hud.ability_pressed.connect(func() -> void: try_activate_ability(player_rooster))
+	hud.ability_chosen.connect(_on_ability_chosen)
+	hud.next_match_pressed.connect(_on_next_match)
+	hud.back_to_coop_pressed.connect(_on_back_to_coop)
+	if camera is ArenaCamera:
+		(camera as ArenaCamera).set_targets([player_rooster, enemy_rooster])
+	_choosing = true
+	hud.show_ability_picker(player_abilities, clampi(last_choice, 0, player_abilities.size() - 1))
+
+
+func _on_ability_chosen(index: int) -> void:
+	if not _choosing or index < 0 or index >= player_abilities.size():
+		return
+	_choosing = false
+	last_choice = index
+	player_ability = player_abilities[index]
+	hud.hide_ability_picker()
+	hud.set_ability(player_ability)
+	start_match()
+
+
+func start_match() -> void:
+	_wins[player_rooster] = 0
+	_wins[enemy_rooster] = 0
+	round_number = 0
+	_match_over = false
+	hud.set_wins(0, 0, rules.rounds_to_win)
+	start_round()
+
+
+func start_round() -> void:
+	round_number += 1
+	_clear_effects()
+	var refill := rules.health_resets_each_round or round_number == 1
+	var reset_mana := not rules.mana_carries_over or round_number == 1
+	for rooster: Rooster in [player_rooster, enemy_rooster]:
+		rooster.reset_for_round(_start_transforms[rooster], refill, reset_mana)
+		rooster.fighting = false
+		if round_number == 1 and rooster.data:
+			# Estrelas: +10 de mana no começo da luta (decisão G4).
+			rooster.set_mana(rooster.data.starting_mana())
+	round_time_left = rules.round_time_limit
+	hud.set_round(round_number)
+	hud.set_time(round_time_left)
+	hud.set_ability_ready(false)
+	hud.flash_message("ROUND %d" % round_number, Color.WHITE, 0.9)
+	await get_tree().create_timer(1.0).timeout
+	hud.flash_message("LUTEM!", Color(1.0, 0.85, 0.2), 0.6)
+	for rooster: Rooster in [player_rooster, enemy_rooster]:
+		rooster.fighting = true
+		_cooldowns[rooster] = rules.start_delay + randf_range(0.0, 0.4)
+	enemy_ai.reset()
+	_running = true
+
+
+func _process(delta: float) -> void:
+	if not _running:
+		return
+	# Tempo do round.
+	round_time_left -= delta
+	hud.set_time(round_time_left)
+	if round_time_left <= 0.0:
+		_end_round_by_time()
+		return
+	# Mana enche sozinha.
+	for rooster: Rooster in [player_rooster, enemy_rooster]:
+		if not rooster.is_mana_full():
+			rooster.set_mana(rooster.current_mana + rooster.stats.mana_regen * delta)
+	hud.set_ability_ready(can_afford_ability(player_rooster))
+	if enemy_ai.update(delta, enemy_rooster, player_rooster, enemy_ability,
+			can_afford_ability(enemy_rooster), round_time_left):
+		try_activate_ability(enemy_rooster)
+	# Nocaute por Sangramento (o dano vem do StatusController do galo).
+	for rooster: Rooster in [player_rooster, enemy_rooster]:
+		if not rooster.is_alive():
+			_end_round_by_ko(_opponent_of(rooster))
+			return
+	# Ataques automáticos.
+	for attacker: Rooster in [player_rooster, enemy_rooster]:
+		_cooldowns[attacker] -= delta
+		if _empowered.has(attacker):
+			_cooldowns[attacker] = minf(_cooldowns[attacker], 0.0)
+		if _cooldowns[attacker] > 0.0:
+			continue
+		# Ataque pronto: o galo vai até o oponente; bica assim que estiver no alcance.
+		attacker.wants_to_attack = true
+		if attacker.can_strike():
+			attacker.wants_to_attack = false
+			_cooldowns[attacker] = 1.0 / maxf(attacker.stats.attack_speed, 0.05)
+			_perform_attack(attacker, _opponent_of(attacker))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match event.keycode:
+		KEY_R:
+			# Reinicia a cena inteira (luta nova do zero), com os mesmos lutadores.
+			next_player_data = player_data
+			next_opponent = opponent
+			get_tree().reload_current_scene()
+		KEY_SPACE:
+			try_activate_ability(player_rooster)
+		KEY_1, KEY_2, KEY_3:
+			if _choosing:
+				_on_ability_chosen(event.keycode - KEY_1)
+		KEY_ENTER, KEY_KP_ENTER:
+			if _choosing:
+				_on_ability_chosen(last_choice)
+
+
+# --- Ataque --------------------------------------------------------------------
+
+## Um ataque: anima a bicada e, no momento do impacto, resolve acerto/erro/crítico.
+func _perform_attack(attacker: Rooster, defender: Rooster) -> void:
+	var power: AbilityData = _empowered.get(attacker)
+	_empowered.erase(attacker)
+	attacker.play_attack()
+	await get_tree().create_timer(Rooster.ATTACK_IMPACT_TIME).timeout
+	if not _running or not attacker.is_alive() or not defender.is_alive():
+		return
+	var result := roll_attack(attacker.stats, rules)
+	if power:
+		# Bicada Certeira: sempre acerta (nem a esquiva pela distância conta) e multiplica o dano.
+		if result.missed:
+			result = roll_attack_forced_hit(attacker.stats, rules)
+		result.damage = roundf(result.damage * power.damage_multiplier)
+		_shake_camera(1.6)
+	else:
+		# O oponente fugiu do alcance durante a bicada: esquiva.
+		if attacker.distance_to_opponent() > attacker.attack_range * IMPACT_RANGE_TOLERANCE or result.missed:
+			defender.show_miss()
+			return
+	if result.critical:
+		_shake_camera()
+	defender.take_damage(result.damage, result.critical or power != null)
+	if not defender.is_alive():
+		_end_round_by_ko(attacker)
+
+
+## Fórmula A (faixa de variância). Separada para poder ser testada sozinha.
+## HitChance = clamp(Precisão − Miss, 0, 100)
+## Dano = Força × multiplicador × sorteio(1 − variância, 1 + variância); crítico × multiplicador de crítico
+static func roll_attack(stats: RoosterStats, match_rules: MatchRules) -> Dictionary:
+	var hit_chance := clampf(stats.accuracy - stats.miss_chance, 0.0, 100.0)
+	if randf() * 100.0 >= hit_chance:
+		return {"missed": true, "critical": false, "damage": 0.0}
+	return roll_attack_forced_hit(stats, match_rules)
+
+
+## A mesma fórmula, mas pulando o sorteio de acerto (usada pela Bicada Certeira).
+static func roll_attack_forced_hit(stats: RoosterStats, match_rules: MatchRules) -> Dictionary:
+	var critical := randf() * 100.0 < stats.critical_chance
+	var variance := match_rules.damage_variance
+	var damage := stats.strength * match_rules.damage_multiplier * randf_range(1.0 - variance, 1.0 + variance)
+	if critical:
+		damage *= match_rules.critical_multiplier
+	return {"missed": false, "critical": critical, "damage": maxf(1.0, roundf(damage))}
+
+
+# --- Habilidades ---------------------------------------------------------------
+
+func ability_of(rooster: Rooster) -> AbilityData:
+	return player_ability if rooster == player_rooster else enemy_ability
+
+
+## true se o galo tem mana suficiente para o custo da habilidade dele.
+func can_afford_ability(rooster: Rooster) -> bool:
+	var ability := ability_of(rooster)
+	return ability != null and rooster.current_mana >= ability.mana_cost - 0.001
+
+
+## Ativa a habilidade do galo, se tiver mana para o custo dela. Retorna true se ativou.
+func try_activate_ability(rooster: Rooster) -> bool:
+	if not _running or not rooster.is_alive() or not can_afford_ability(rooster):
+		return false
+	var ability := ability_of(rooster)
+	rooster.set_mana(rooster.current_mana - ability.mana_cost)
+	rooster.show_ability(ability.display_name + "!", ability.color)
+	_shake_camera(0.7)
+	var target := _opponent_of(rooster)
+	match ability.kind:
+		AbilityData.Kind.PRECISE_PECK:
+			_empowered[rooster] = ability
+		AbilityData.Kind.BLEED:
+			var bleed := BLEED_STATUS.duplicate() as StatusEffect
+			bleed.damage_per_second = ability.bleed_damage_per_second
+			bleed.duration = ability.duration
+			target.status.apply_status(bleed)
+		AbilityData.Kind.RAGE:
+			var rage := RAGE_STATUS.duplicate() as StatusEffect
+			rage.value = ability.attack_speed_bonus * 100.0
+			rage.duration = ability.duration
+			rooster.status.apply_status(rage)
+			# O próximo ataque já vem mais cedo.
+			_cooldowns[rooster] = _cooldowns.get(rooster, 0.0) / (1.0 + ability.attack_speed_bonus)
+	if rooster == player_rooster:
+		hud.set_ability_ready(can_afford_ability(rooster))
+	return true
+
+
+func _clear_effects() -> void:
+	_empowered.clear()
+	for rooster: Rooster in [player_rooster, enemy_rooster]:
+		if rooster.status:
+			rooster.status.clear_all()
+
+
+# --- Fim de round e de luta ----------------------------------------------------
+
+func _end_round_by_ko(winner: Rooster) -> void:
+	if not _running:
+		return
+	_running = false
+	var loser := _opponent_of(winner)
+	loser.play_ko()
+	_finish_round(winner, RoundEndReason.KNOCKOUT, not rules.health_resets_each_round)
+
+
+func _end_round_by_time() -> void:
+	_running = false
+	hud.set_time(0.0)
+	var p := player_rooster.current_health / player_rooster.stats.health
+	var e := enemy_rooster.current_health / enemy_rooster.stats.health
+	if is_equal_approx(p, e):
+		_finish_round(null, RoundEndReason.TIME_DRAW, false)
+	else:
+		_finish_round(player_rooster if p > e else enemy_rooster, RoundEndReason.TIME_LEAD, false)
+
+
+## winner = null quando empata (o round não conta para ninguém).
+func _finish_round(winner: Rooster, reason: RoundEndReason, ends_match: bool) -> void:
+	_clear_effects()
+	_last_round_reason = reason
+	round_finished.emit(winner, reason)
+	var headline: String = {RoundEndReason.KNOCKOUT: "NOCAUTE!", RoundEndReason.TIME_LEAD: "TEMPO!",
+		RoundEndReason.TIME_DRAW: "TEMPO! EMPATE"}[reason]
+	hud.set_ability_ready(false)
+	for rooster: Rooster in [player_rooster, enemy_rooster]:
+		rooster.fighting = false
+		rooster.wants_to_attack = false
+	if winner:
+		_wins[winner] += 1
+		hud.set_wins(_wins[player_rooster], _wins[enemy_rooster], rules.rounds_to_win)
+	var who := "" if winner == null else ("\nround seu" if winner == player_rooster else "\nround do oponente")
+	hud.flash_message(headline + who, Color(1.0, 0.85, 0.2) if winner == player_rooster else Color(0.95, 0.45, 0.4), rules.round_break - 0.3)
+	await get_tree().create_timer(0.4).timeout
+	if winner and winner.is_alive():
+		winner.play_victory()
+	await get_tree().create_timer(rules.round_break).timeout
+	if winner and (ends_match or _wins[winner] >= rules.rounds_to_win):
+		_finish_match(winner)
+	else:
+		start_round()
+
+
+func _finish_match(winner: Rooster) -> void:
+	_match_over = true
+	result = match_result_for(winner == player_rooster, _last_round_reason == RoundEndReason.KNOCKOUT)
+	var game_state := get_node_or_null("/root/GameState")
+	var bet: int = game_state.current_bet if game_state else 0
+	hud.show_result_screen(result, _wins[player_rooster], _wins[enemy_rooster], bet,
+		roundi(bet * 2 * PAYOUT[result]))
+	if winner.is_alive():
+		winner.play_victory()
+	match_finished.emit(winner, result)
+
+
+## Resultado da luta a partir de quem venceu e de como acabou o round decisivo.
+static func match_result_for(player_won: bool, decided_by_knockout: bool) -> MatchResult:
+	if player_won:
+		return MatchResult.WIN_KNOCKOUT if decided_by_knockout else MatchResult.WIN_POINTS
+	return MatchResult.LOSS_TOTAL if decided_by_knockout else MatchResult.LOSS_PARTIAL
+
+
+func _on_next_match() -> void:
+	# Fase 7 troca para o próximo oponente da arena. Por enquanto, revanche.
+	next_player_data = player_data
+	next_opponent = opponent
+	get_tree().reload_current_scene()
+
+
+func _on_back_to_coop() -> void:
+	# O galinheiro chega na Fase 8. Por enquanto volta para a cena principal.
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+func _opponent_of(rooster: Rooster) -> Rooster:
+	return enemy_rooster if rooster == player_rooster else player_rooster
+
+
+func _shake_camera(strength := 1.0) -> void:
+	if camera == null:
+		return
+	var t := create_tween()
+	for i in 5:
+		t.tween_property(camera, "h_offset", randf_range(-0.1, 0.1) * strength, 0.03)
+		t.parallel().tween_property(camera, "v_offset", randf_range(-0.07, 0.07) * strength, 0.03)
+	t.tween_property(camera, "h_offset", 0.0, 0.04)
+	t.parallel().tween_property(camera, "v_offset", 0.0, 0.04)

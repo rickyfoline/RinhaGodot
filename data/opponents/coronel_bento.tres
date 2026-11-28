@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="OpponentProfile" format=3]
+
+[ext_resource type="Resource" path="res://data/abilities/precise_peck.tres" id="1_tsx6v"]
+[ext_resource type="Script" path="res://scripts/combat/opponent_profile.gd" id="2_c1v2s"]
+[ext_resource type="Resource" path="res://data/species/fighter.tres" id="3_2oswa"]
+
+[resource]
+script = ExtResource("2_c1v2s")
+display_name = "Coronel Bento"
+species = ExtResource("3_2oswa")
+ability = ExtResource("1_tsx6v")
+ai_level = 2
+stat_multiplier = 0.9

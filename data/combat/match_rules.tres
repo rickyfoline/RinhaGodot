@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MatchRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/match_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+damage_multiplier = 1.0
+damage_variance = 0.2
+critical_multiplier = 1.5
+start_delay = 1.0
+round_break = 2.5
+round_time_limit = 30.0
+rounds_to_win = 2
+health_resets_each_round = true
+mana_carries_over = true
+enemy_ability_delay_min = 0.5
+enemy_ability_delay_max = 2.0

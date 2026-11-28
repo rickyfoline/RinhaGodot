@@ -92,28 +92,39 @@ var _overlay_rest := Color(1, 1, 1, 0)  # cor do material por cima quando não e
 
 
 func _ready() -> void:
+	status = StatusController.new()
+	status.name = "StatusController"
+	add_child(status)
+	status.status_applied.connect(_on_status_applied)
+	status.status_removed.connect(_on_status_removed)
+	status.damage_tick.connect(func(amount: float, _effect: StatusEffect) -> void: take_bleed_damage(amount))
+	_build_status_label()
+	model_root.scale = Vector3.ONE * model_scale
+	# Os modelos voxel olham para +Z, que é a "frente" deste nó.
+	model_root.rotation_degrees.y = 0.0
+	_idle_time = randf() * TAU  # os dois galos não pulam sincronizados
+	_strafe_dir = [-1.0, 1.0].pick_random()
+	_strafe_timer = randf_range(strafe_change_min, strafe_change_max)
+	if data or species:
+		setup(data)
+
+
+## Monta o galo a partir de um RoosterData (galo do jogador ou oponente).
+## Sem RoosterData, usa a `species` do Inspector com os atributos base.
+func setup(new_data: RoosterData = null) -> void:
+	data = new_data
 	if data:
 		species = data.species
 	if species == null:
 		push_error("O galo '%s' está sem espécie. Arraste um .tres de res://data/species/ para o campo Species no Inspector." % name)
 		return
-	status = StatusController.new()
-	status.name = "StatusController"
-	add_child(status)
-	status.base_stats = data.stats if data else species.base_stats
-	status.status_applied.connect(_on_status_applied)
-	status.status_removed.connect(_on_status_removed)
-	status.damage_tick.connect(func(amount: float, _effect: StatusEffect) -> void: take_bleed_damage(amount))
-	_build_status_label()
+	for child in model_root.get_children():
+		model_root.remove_child(child)
+		child.queue_free()
 	if species.model:
 		model_root.add_child(species.model.instantiate())
-	model_root.scale = Vector3.ONE * model_scale
-	# Os modelos voxel olham para +Z, que é a "frente" deste nó.
-	model_root.rotation_degrees.y = 0.0
 	_setup_flash()
-	_idle_time = randf() * TAU  # os dois galos não pulam sincronizados
-	_strafe_dir = [-1.0, 1.0].pick_random()
-	_strafe_timer = randf_range(strafe_change_min, strafe_change_max)
+	status.base_stats = data.stats if data else species.base_stats
 	reset_for_match()
 
 

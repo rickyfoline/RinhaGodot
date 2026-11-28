@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/roosters/rooster.tscn" id="1_rooster"]
+[ext_resource type="Resource" path="res://data/species/caipira.tres" id="2_player"]
+[ext_resource type="Resource" path="res://data/opponents/tiao_espora.tres" id="3_enemy"]
+[ext_resource type="PackedScene" path="res://ui/match_hud.tscn" id="4_hud"]
+[ext_resource type="Script" path="res://scripts/combat/battle_manager.gd" id="5_battle"]
+[ext_resource type="Resource" path="res://data/combat/match_rules.tres" id="6_rules"]
+[ext_resource type="Script" path="res://scripts/combat/arena_camera.gd" id="7_camera"]
+[ext_resource type="Script" path="res://scripts/combat/voxel_arena.gd" id="8_voxel"]
+[ext_resource type="Resource" path="res://data/abilities/precise_peck.tres" id="9_peck"]
+[ext_resource type="Resource" path="res://data/abilities/spur_slash.tres" id="10_spur"]
+[ext_resource type="Resource" path="res://data/abilities/rage.tres" id="11_rage"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
+sky_top_color = Color(0.36, 0.6, 0.86, 1)
+sky_horizon_color = Color(0.78, 0.86, 0.92, 1)
+ground_bottom_color = Color(0.3, 0.25, 0.18, 1)
+ground_horizon_color = Color(0.78, 0.86, 0.92, 1)
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 3
+ambient_light_energy = 0.5
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.78, 0.86, 0.92, 1)
+fog_density = 0.006
+fog_sky_affect = 0.0
+
+[node name="MatchArena" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.4096, 0.2868, 0, 0.5736, 0.8192, -0.5, -0.7094, 0.4967, 0, 6, 0)
+light_energy = 0.85
+shadow_enabled = true
+directional_shadow_max_distance = 60.0
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.811, 0.585, 0, -0.585, 0.811, 0, 7, 9)
+current = true
+fov = 45.0
+script = ExtResource("7_camera")
+
+[node name="VoxelArena" type="Node3D" parent="."]
+script = ExtResource("8_voxel")
+
+[node name="PlayerRooster" parent="." instance=ExtResource("1_rooster")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 0, 0.3)
+
+[node name="EnemyRooster" parent="." instance=ExtResource("1_rooster")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, -0.3)
+
+[node name="MatchHud" parent="." instance=ExtResource("4_hud")]
+
+[node name="BattleManager" type="Node" parent="." node_paths=PackedStringArray("player_rooster", "enemy_rooster", "hud", "camera", "arena")]
+script = ExtResource("5_battle")
+rules = ExtResource("6_rules")
+player_rooster = NodePath("../PlayerRooster")
+enemy_rooster = NodePath("../EnemyRooster")
+hud = NodePath("../MatchHud")
+camera = NodePath("../Camera3D")
+arena = NodePath("../VoxelArena")
+player_abilities = Array[Resource]([ExtResource("9_peck"), ExtResource("10_spur"), ExtResource("11_rage")])
+default_player_species = ExtResource("2_player")
+default_opponent = ExtResource("3_enemy")
