@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/rooster.gd" id="1_rooster"]
+
+[node name="Rooster" type="Node3D"]
+script = ExtResource("1_rooster")
+
+[node name="Pivot" type="Node3D" parent="."]
+
+[node name="ModelRoot" type="Node3D" parent="Pivot"]

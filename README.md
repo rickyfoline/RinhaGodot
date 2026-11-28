@@ -48,3 +48,14 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - `data/characters/looks/heir_look.tres` (Herdeiro) e `nobody_look.tres` (Zé Ninguém). Para criar um tipo novo, duplique um `.tres` e troque as cores no Inspector.
 - Vitrine: abra `scenes/characters/character_preview.tscn` e aperte **F6**. As setas giram os personagens e o Espaço pausa o giro.
 - Teste: `godot --headless --path . --script res://tests/test_characters.gd` deve imprimir `CHARACTERS_OK`.
+
+## Fase 3 — Galo
+
+- `scripts/roosters/rooster_stats.gd` (`RoosterStats`): atributos do GDD (Vida, Estamina, Força, Precisão, Vel. de Ataque, Crítico, Miss, Mana).
+- `scripts/roosters/rooster_species.gd` (`RoosterSpecies`) + `data/species/caipira.tres` (Tier 1) e `fighter.tres` (Combatente, Tier 2).
+- `scripts/roosters/rooster_data.gd` (`RoosterData`): o galo do jogador (espécie, apelido, atributos, estrelas, saciedade). Vai para o save. Cada estrela dá +10 de mana no começo da luta.
+- `scripts/roosters/status_effect.gd` (`StatusEffect`) + `data/status/*.tres`: Fúria e Sangramento funcionam; Stun, Depressão, Taquicardia e Bêbado existem só como dados.
+- `scripts/roosters/status_controller.gd` (`StatusController`): aplica, conta o tempo e tira os status; recalcula os atributos sem mexer na vida atual.
+- `scripts/roosters/rooster.gd` + `scenes/roosters/rooster.tscn`: o galo do protótipo, agora lendo a espécie e com status acima da cabeça.
+- Vitrine: `scenes/roosters/rooster_showcase.tscn` (F6). Tecla 1 = Fúria, 2 = Sangramento, Espaço = limpar.
+- Teste: `godot --headless --path . --script res://tests/test_phase3.gd` deve imprimir `FASE3_OK`.

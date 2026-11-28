@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RoosterSpecies" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/rooster_stats.gd" id="1_4re7e"]
+[ext_resource type="PackedScene" path="res://art/roosters/caipira_rooster.glb" id="2_f5f0t"]
+[ext_resource type="Script" path="res://scripts/roosters/rooster_species.gd" id="3_ukyh8"]
+
+[sub_resource type="Resource" id="Resource_gfkst"]
+script = ExtResource("1_4re7e")
+
+[resource]
+script = ExtResource("3_ukyh8")
+id = &"caipira"
+display_name = "Caipira"
+description = "Galo de quintal. Resistente e equilibrado."
+base_stats = SubResource("Resource_gfkst")
+model = ExtResource("2_f5f0t")
+palette = Array[Color]([Color(0.9490196, 0.9372549, 0.9019608, 1), Color(0.7529412, 0.22352941, 0.16862746, 1), Color(0.9098039, 0.6901961, 0.1882353, 1)])

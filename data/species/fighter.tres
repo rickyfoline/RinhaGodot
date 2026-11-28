@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="RoosterSpecies" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/rooster_stats.gd" id="1_l6u26"]
+[ext_resource type="PackedScene" path="res://art/roosters/colorful_rooster.glb" id="2_5xp00"]
+[ext_resource type="Script" path="res://scripts/roosters/rooster_species.gd" id="3_awdsi"]
+
+[sub_resource type="Resource" id="Resource_yuavj"]
+script = ExtResource("1_l6u26")
+health = 150.0
+stamina = 110.0
+strength = 16.0
+accuracy = 78.0
+miss_chance = 7.0
+attack_speed = 1.15
+critical_chance = 10.0
+mana_regen = 16.0
+
+[resource]
+script = ExtResource("3_awdsi")
+id = &"fighter"
+display_name = "Combatente"
+description = "Galo de briga. Bate mais forte e mais rápido."
+tier = 2
+base_stats = SubResource("Resource_yuavj")
+model = ExtResource("2_5xp00")
+palette = Array[Color]([Color(0.12156863, 0.22745098, 0.37254903, 1), Color(0.827451, 0.32941177, 0, 1), Color(0.18039216, 0.54509807, 0.34117648, 1)])

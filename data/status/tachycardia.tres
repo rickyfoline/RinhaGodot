@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StatusEffect" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/status_effect.gd" id="1_mnpyb"]
+
+[resource]
+script = ExtResource("1_mnpyb")
+id = &"tachycardia"
+display_name = "Taquicardia"
+description = "Coração disparado: erra mais."
+color = Color(0.8784314, 0.30980393, 0.6039216, 1)
+attribute = 3
+modifier = 1
+value = 20.0
+duration = 8.0
+is_implemented = false

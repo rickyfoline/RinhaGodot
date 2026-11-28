@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/rooster_showcase.gd" id="1_14p6m"]
+[ext_resource type="Script" path="res://scripts/roosters/rooster_species.gd" id="2_is6x0"]
+[ext_resource type="Resource" path="res://data/species/caipira.tres" id="3_ysjvo"]
+[ext_resource type="Resource" path="res://data/species/fighter.tres" id="4_vw2oy"]
+[ext_resource type="Resource" path="res://data/status/rage.tres" id="5_ynkhf"]
+[ext_resource type="Resource" path="res://data/status/bleed.tres" id="6_oecvv"]
+
+[sub_resource type="Environment" id="Environment_gggse"]
+background_mode = 1
+background_color = Color(0.94509804, 0.9019608, 0.8117647, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.9529412, 0.8784314, 1)
+ambient_light_energy = 0.3
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nrbjk"]
+albedo_color = Color(0.56078434, 0.47843137, 0.33333334, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_rbxjr"]
+material = SubResource("StandardMaterial3D_nrbjk")
+size = Vector2(10, 6)
+
+[node name="RoosterShowcase" type="Node3D" unique_id=1056006486]
+script = ExtResource("1_14p6m")
+species_list = Array[ExtResource("2_is6x0")]([ExtResource("3_ysjvo"), ExtResource("4_vw2oy")])
+rage = ExtResource("5_ynkhf")
+bleed = ExtResource("6_oecvv")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=647786786]
+environment = SubResource("Environment_gggse")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1722530159]
+transform = Transform3D(0.8660254, -0.35355338, 0.35355338, 0, 0.70710677, 0.70710677, -0.5, -0.6123724, 0.6123724, 0, 0, 0)
+light_energy = 0.5
+shadow_enabled = true
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=383571402]
+mesh = SubResource("PlaneMesh_rbxjr")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=684931109]
+transform = Transform3D(1, 0, 0, 0, 0.9659258, 0.25881904, 0, -0.25881904, 0.9659258, 0, 2.2, 5.2)
+fov = 45.0

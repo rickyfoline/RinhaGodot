@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StatusEffect" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/status_effect.gd" id="1_frpbq"]
+
+[resource]
+script = ExtResource("1_frpbq")
+id = &"drunk"
+display_name = "Bêbado"
+description = "Cambaleia e erra muitos ataques."
+color = Color(0.6039216, 0.41568628, 0.8392157, 1)
+attribute = 6
+value = 50.0
+duration = 8.0
+is_implemented = false

@@ -1,0 +1,64 @@
+class_name RoosterData
+extends Resource
+## Um galo do jogador: espécie, apelido, atributos evoluídos, estrelas e saciedade.
+## Mora em GameState.owned_roosters e vai para o save como dicionário.
+
+## Mana extra no começo da luta por estrela (decisão G4).
+const MANA_PER_STAR := 10.0
+const MAX_STARS := 4
+
+@export var species: RoosterSpecies
+@export var nickname: String = ""
+## Atributos atuais (começam iguais aos da espécie e evoluem).
+@export var stats: RoosterStats
+@export_range(0, 4) var stars: int = 0
+## Fome: 100 = satisfeito, 0 = faminto.
+@export_range(0.0, 100.0) var satiety: float = 100.0
+## Status que ficam no galo entre lutas (ex.: lesão).
+@export var permanent_effects: Array[StatusEffect] = []
+
+
+## Cria um galo novo a partir de uma espécie.
+static func create(from_species: RoosterSpecies, new_nickname := "") -> RoosterData:
+	var rooster := RoosterData.new()
+	rooster.species = from_species
+	rooster.nickname = new_nickname if new_nickname != "" else from_species.display_name
+	rooster.stats = from_species.base_stats.duplicate()
+	return rooster
+
+
+## Mana com que o galo começa a luta (estrelas × 10).
+func starting_mana() -> float:
+	return minf(stars * MANA_PER_STAR, stats.max_mana)
+
+
+## Dicionário para o save. A espécie e os status vão pelo caminho do .tres.
+func to_dict() -> Dictionary:
+	var effects: Array[String] = []
+	for effect in permanent_effects:
+		effects.append(effect.resource_path)
+	return {
+		"species": species.resource_path,
+		"nickname": nickname,
+		"stats": stats.to_dict(),
+		"stars": stars,
+		"satiety": satiety,
+		"permanent_effects": effects,
+	}
+
+
+static func from_dict(data: Dictionary) -> RoosterData:
+	var species_res := load(String(data.get("species", ""))) as RoosterSpecies
+	if species_res == null:
+		push_error("Espécie do save não encontrada: %s" % data.get("species", ""))
+		return null
+	var rooster := RoosterData.create(species_res, String(data.get("nickname", "")))
+	if data.has("stats"):
+		rooster.stats = RoosterStats.from_dict(data["stats"])
+	rooster.stars = clampi(int(data.get("stars", 0)), 0, MAX_STARS)
+	rooster.satiety = clampf(float(data.get("satiety", 100.0)), 0.0, 100.0)
+	for path in data.get("permanent_effects", []):
+		var effect := load(String(path)) as StatusEffect
+		if effect:
+			rooster.permanent_effects.append(effect)
+	return rooster

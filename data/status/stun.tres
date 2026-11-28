@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StatusEffect" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/status_effect.gd" id="1_wpk70"]
+
+[resource]
+script = ExtResource("1_wpk70")
+id = &"stun"
+display_name = "Atordoado"
+description = "Não consegue atacar."
+color = Color(0.9490196, 0.88235295, 0.2901961, 1)
+modifier = 3
+duration = 2.0
+is_implemented = false

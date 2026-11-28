@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StatusEffect" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/status_effect.gd" id="1_83jyr"]
+
+[resource]
+script = ExtResource("1_83jyr")
+id = &"bleed"
+display_name = "Sangramento"
+description = "Perde vida a cada segundo."
+color = Color(0.8784314, 0.1882353, 0.1882353, 1)
+attribute = 0
+modifier = 1
+damage_per_second = 3.5

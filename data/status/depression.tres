@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StatusEffect" format=3]
+
+[ext_resource type="Script" path="res://scripts/roosters/status_effect.gd" id="1_phwa0"]
+
+[resource]
+script = ExtResource("1_phwa0")
+id = &"depression"
+display_name = "Depressão"
+description = "Bate mais fraco."
+color = Color(0.41568628, 0.49803922, 0.65882355, 1)
+attribute = 2
+modifier = 1
+value = 30.0
+duration = 10.0
+is_implemented = false
