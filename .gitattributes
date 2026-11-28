@@ -1,0 +1,10 @@
+# Texto sempre com LF (evita diffs falsos entre Windows e Linux)
+* text=auto eol=lf
+# Binários
+*.glb binary
+*.png binary
+*.jpg binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.vox binary

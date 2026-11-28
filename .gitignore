@@ -1,0 +1,13 @@
+# Godot 4
+.godot/
+/android/
+*.translation
+export_presets.cfg
+# Builds
+/build/
+*.exe
+*.pck
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
