@@ -27,6 +27,8 @@ const PLAYER_COLOR := Color(0.36, 0.78, 0.36)
 const ENEMY_COLOR := Color(0.93, 0.36, 0.3)
 const MANA_COLOR := Color(0.3, 0.6, 1.0)
 const MANA_FULL_COLOR := Color(0.55, 0.85, 1.0)
+const FATIGUE_COLOR := Color(0.85, 0.55, 0.2)
+const FATIGUE_HIGH_COLOR := Color(0.95, 0.25, 0.2)
 
 @onready var player_name: Label = %PlayerName
 @onready var player_bar: ProgressBar = %PlayerHealthBar
@@ -39,6 +41,8 @@ const MANA_FULL_COLOR := Color(0.55, 0.85, 1.0)
 
 var player_mana_bar: ProgressBar
 var enemy_mana_bar: ProgressBar
+var player_fatigue_bar: ProgressBar
+var enemy_fatigue_bar: ProgressBar
 var player_wins_label: Label
 var enemy_wins_label: Label
 var round_label: Label
@@ -61,6 +65,9 @@ func _ready() -> void:
 	player_mana_bar = _build_mana_bar(player_bar)
 	enemy_mana_bar = _build_mana_bar(enemy_bar)
 	enemy_mana_bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN
+	player_fatigue_bar = _build_fatigue_bar(player_mana_bar)
+	enemy_fatigue_bar = _build_fatigue_bar(enemy_mana_bar)
+	enemy_fatigue_bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN
 	player_wins_label = _build_wins_label(player_name, HORIZONTAL_ALIGNMENT_LEFT)
 	enemy_wins_label = _build_wins_label(enemy_name, HORIZONTAL_ALIGNMENT_RIGHT)
 	_build_round_info()
@@ -71,6 +78,8 @@ func _ready() -> void:
 func setup(player: Rooster, enemy: Rooster) -> void:
 	_bind(player, player_name, player_bar, player_text, player_mana_bar)
 	_bind(enemy, enemy_name, enemy_bar, enemy_text, enemy_mana_bar)
+	_bind_fatigue(player, player_fatigue_bar)
+	_bind_fatigue(enemy, enemy_fatigue_bar)
 	result_label.hide()
 	set_wins(0, 0, 2)
 
@@ -481,3 +490,28 @@ func _bet_button(text: String, action: Callable, min_size: Vector2) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(action)
 	return button
+
+
+# --- Fadiga (barra laranja abaixo da mana) ------------------------------------------
+
+func _build_fatigue_bar(mana_bar: ProgressBar) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.name = "FatigueBar"
+	bar.custom_minimum_size = Vector2(0, 8)
+	bar.show_percentage = false
+	bar.max_value = 100.0
+	_style_bar(bar, FATIGUE_COLOR)
+	bar.tooltip_text = "Fadiga: cheia = o galo não aguenta mais (derrota parcial)."
+	var panel := mana_bar.get_parent()
+	panel.add_child(bar)
+	panel.move_child(bar, mana_bar.get_index() + 1)
+	return bar
+
+
+func _bind_fatigue(rooster: Rooster, bar: ProgressBar) -> void:
+	bar.max_value = rooster.max_fatigue
+	bar.value = rooster.current_fatigue
+	var fill := bar.get_theme_stylebox("fill") as StyleBoxFlat
+	rooster.fatigue_changed.connect(func(current: float, maximum: float) -> void:
+		bar.value = current
+		fill.bg_color = FATIGUE_HIGH_COLOR if current >= maximum * 0.8 else FATIGUE_COLOR)

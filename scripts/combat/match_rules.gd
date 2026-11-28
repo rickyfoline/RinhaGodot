@@ -30,7 +30,45 @@ extends Resource
 ## false = a mana volta a 0 no começo de cada round.
 @export var mana_carries_over: bool = true
 
+## Quando a vida NÃO volta cheia: parte da vida que falta que o galo recupera no
+## intervalo entre rounds, com fadiga 0 (cai até 0 com fadiga máxima).
+@export_range(0.0, 1.0, 0.05) var between_round_heal: float = 0.5
+
+@export_group("Fadiga")
+## Fadiga máxima. Chegar aqui na luta = derrota parcial (ou vitória por pontos, se for o oponente).
+## Começar a luta com fadiga nesse valor = o galo não pode lutar.
+@export var max_fatigue: float = 100.0
+## Fadiga ganha por segundo de round, para um galo com Estamina 100.
+## Mais Estamina = sobe mais devagar (taxa × 100 / Estamina).
+@export var fatigue_per_second: float = 0.3
+## Fadiga extra a cada ataque que o galo dá.
+@export var fatigue_per_attack: float = 0.2
+## Desgaste permanente somado depois de cada luta (nunca volta).
+@export var wear_per_match: float = 4.0
+
+@export_group("Regeneração de vida")
+## Vida recuperada por segundo durante o round com fadiga 0.
+@export var regen_base: float = 3.0
+## Vida por segundo perto da fadiga máxima. Nunca chega a 0.
+@export var regen_min: float = 0.3
+## Formato da queda: 1 = linha reta; maior que 1 = cai rápido no começo.
+@export_range(0.2, 4.0, 0.1) var regen_curve: float = 1.0
+
+
+@export_group("Mana")
+## Mana ganha a cada acerto normal.
+@export var mana_per_hit: float = 12.0
+## Mana ganha num acerto crítico.
+@export var mana_per_critical: float = 18.0
+## Mana ganha ao levar um golpe (freio contra bola de neve).
+@export var mana_when_hit: float = 5.0
+
 @export_group("Oponente")
 ## Depois que a mana do oponente enche, ele espera um tempo sorteado entre estes valores para usar a habilidade.
 @export var enemy_ability_delay_min: float = 0.5
 @export var enemy_ability_delay_max: float = 2.0
+
+
+## Vida por segundo conforme o descanso do galo (1 = fadiga 0, 0 = fadiga máxima).
+func health_regen_for(freshness: float) -> float:
+	return regen_min + (regen_base - regen_min) * pow(clampf(freshness, 0.0, 1.0), regen_curve)

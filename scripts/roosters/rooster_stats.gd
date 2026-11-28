@@ -54,8 +54,8 @@ const MAX_VALUES := {
 @export_group("Mana")
 ## Mana máxima.
 @export var max_mana: float = 100.0
-## Mana ganha por segundo.
-@export var mana_regen: float = 15.0
+## Mana ganha por segundo (pouca: o grosso vem dos acertos, ver MatchRules).
+@export var mana_regen: float = 6.0
 
 
 func get_attribute(attribute: AttributeType) -> float:

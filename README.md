@@ -78,3 +78,12 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - `scripts/ui/money_hud.gd` (autoload `MoneyHud`): dinheiro e reputação fixos no canto, com contagem animada. Para esconder numa tela: `MoneyHud.visible = false`.
 - Abrindo a arena direto com F6 e sem dinheiro, você ganha R$50 de teste (campo `Test Money` do BattleManager). Isso não vale nas lutas de verdade.
 - Teste: `godot --headless --path . --script res://tests/test_phase5.gd` deve imprimir `FASE5_OK`.
+
+## Fadiga, regeneração e mana por acerto
+
+- **Fadiga (0–100)** em duas camadas no `RoosterData`: `tiredness` (cansaço, recupera com descanso e comida no quintal, Fase 8) e `wear` (desgaste da carreira, nunca volta). Fadiga no máximo = o galo não luta.
+- **Na luta** a fadiga sobe com o tempo e com cada ataque (a Estamina freia a subida). Se o seu galo esgotar = derrota parcial, mesmo com mais vida. Se o oponente esgotar = vitória por pontos. Barra laranja abaixo da mana na HUD.
+- **Vida** não volta cheia entre rounds: no intervalo o galo recupera parte do que falta (mais quanto menor a fadiga). Durante o round regenera `regen_base` (3/s) com fadiga 0, caindo até `regen_min` (0,3/s) perto do máximo. Nocaute encerra a luta.
+- **Mana**: regeneração passiva baixa (6/s) e o resto vem de acertos (+12, crítico +18) e de levar golpes (+5). Errar custa o dano e a mana.
+- Tudo ajustável em `data/combat/match_rules.tres` (grupos Fadiga, Regeneração de vida e Mana).
+- Teste: `godot --headless --path . --script res://tests/test_fatigue.gd` deve imprimir `FADIGA_OK`.

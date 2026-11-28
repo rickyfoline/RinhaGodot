@@ -13,7 +13,7 @@ accuracy = 78.0
 miss_chance = 7.0
 attack_speed = 1.15
 critical_chance = 10.0
-mana_regen = 16.0
+mana_regen = 6.5
 
 [resource]
 script = ExtResource("3_awdsi")

@@ -17,6 +17,8 @@ extends Node3D
 signal health_changed(current: float, maximum: float)
 ## Avisa o HUD quando a mana muda.
 signal mana_changed(current: float, maximum: float)
+## Avisa o HUD quando a fadiga muda.
+signal fatigue_changed(current: float, maximum: float)
 
 ## Tempo entre o começo da bicada e o momento do impacto (quando o dano é calculado).
 const ATTACK_IMPACT_TIME := 0.14
@@ -65,6 +67,9 @@ var status: StatusController
 
 var current_health: float = 0.0
 var current_mana: float = 0.0
+## Fadiga durante a luta. Começa na fadiga do RoosterData e só sobe.
+var current_fatigue: float = 0.0
+var max_fatigue: float = 100.0
 ## O outro galo da luta (o BattleManager preenche).
 var opponent: Rooster
 ## Raio da área onde o galo pode andar (o BattleManager preenche a partir do cenário).
@@ -552,3 +557,27 @@ func _on_status_applied(effect: StatusEffect) -> void:
 func _on_status_removed(effect: StatusEffect) -> void:
 	if effect.id == &"rage":
 		set_rage_visual(false)
+
+
+# --- Fadiga e regeneração ---------------------------------------------------------
+
+func set_fatigue(value: float) -> void:
+	current_fatigue = clampf(value, 0.0, max_fatigue)
+	fatigue_changed.emit(current_fatigue, max_fatigue)
+
+
+func is_exhausted() -> bool:
+	return current_fatigue >= max_fatigue - 0.001
+
+
+## 1 = descansado, 0 = esgotado. Usado pela regeneração de vida.
+func freshness() -> float:
+	return 1.0 - current_fatigue / max_fatigue if max_fatigue > 0.0 else 0.0
+
+
+## Recupera vida sem passar do máximo e sem mostrar número (regeneração contínua).
+func heal(amount: float) -> void:
+	if not _alive or amount <= 0.0:
+		return
+	current_health = minf(current_health + amount, stats.health)
+	health_changed.emit(current_health, stats.health)

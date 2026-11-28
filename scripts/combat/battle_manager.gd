@@ -18,7 +18,7 @@ extends Node
 ## Fúria e Sangramento agora são status (StatusController do galo).
 
 ## Por que o round acabou.
-enum RoundEndReason { KNOCKOUT, TIME_LEAD, TIME_DRAW }
+enum RoundEndReason { KNOCKOUT, TIME_LEAD, TIME_DRAW, EXHAUSTION }
 ## Resultado da luta para o jogador (decide o pagamento da aposta, GDD seção 4).
 enum MatchResult {
 	WIN_KNOCKOUT,  ## Venceu o round decisivo por nocaute: leva 100% do montante.
@@ -108,6 +108,9 @@ func _ready() -> void:
 	enemy_ai = EnemyAi.new(opponent.ai_level)
 	player_rooster.setup(player_data)
 	enemy_rooster.setup(opponent.build_rooster_data())
+	for rooster: Rooster in [player_rooster, enemy_rooster]:
+		rooster.max_fatigue = rules.max_fatigue
+		rooster.set_fatigue(rooster.data.fatigue() if rooster.data else 0.0)
 	player_rooster.opponent = enemy_rooster
 	enemy_rooster.opponent = player_rooster
 	var radius := arena.fight_radius() if arena else 4.5
@@ -142,6 +145,11 @@ func _on_ability_chosen(index: int) -> void:
 
 ## Janela de aposta (Fase 5). Confirmar começa a luta; Cancelar volta à escolha da habilidade.
 func _open_bet() -> void:
+	if not player_data.can_fight(rules.max_fatigue):
+		# Galo esgotado: não pode lutar (fadiga no máximo).
+		_choosing = true
+		hud.flash_message("SEU GALO ESTÁ ESGOTADO\nprecisa descansar", Color(0.95, 0.45, 0.4), 2.5)
+		return
 	var game_state := _game_state()
 	if _is_test_run and game_state and game_state.money <= 0:
 		game_state.money = test_money
@@ -195,6 +203,10 @@ func start_round() -> void:
 		if round_number == 1 and rooster.data:
 			# Estrelas: +10 de mana no começo da luta (decisão G4).
 			rooster.set_mana(rooster.data.starting_mana())
+		elif not refill:
+			# Vida não volta cheia: recupera parte no intervalo, conforme a fadiga.
+			var missing := rooster.stats.health - rooster.current_health
+			rooster.heal(missing * rules.between_round_heal * rooster.freshness())
 	round_time_left = rules.round_time_limit
 	hud.set_round(round_number)
 	hud.set_time(round_time_left)
@@ -218,10 +230,16 @@ func _process(delta: float) -> void:
 	if round_time_left <= 0.0:
 		_end_round_by_time()
 		return
-	# Mana enche sozinha.
+	# Mana enche sozinha (devagar; o grosso vem dos acertos). Vida regenera e fadiga sobe.
 	for rooster: Rooster in [player_rooster, enemy_rooster]:
 		if not rooster.is_mana_full():
 			rooster.set_mana(rooster.current_mana + rooster.stats.mana_regen * delta)
+		rooster.heal(rules.health_regen_for(rooster.freshness()) * delta)
+		var stamina := maxf(rooster.stats.stamina, 1.0)
+		rooster.set_fatigue(rooster.current_fatigue + rules.fatigue_per_second * 100.0 / stamina * delta)
+	if player_rooster.is_exhausted() or enemy_rooster.is_exhausted():
+		_end_match_by_exhaustion()
+		return
 	hud.set_ability_ready(can_afford_ability(player_rooster))
 	if enemy_ai.update(delta, enemy_rooster, player_rooster, enemy_ability,
 			can_afford_ability(enemy_rooster), round_time_left):
@@ -279,6 +297,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _perform_attack(attacker: Rooster, defender: Rooster) -> void:
 	var power: AbilityData = _empowered.get(attacker)
 	_empowered.erase(attacker)
+	attacker.set_fatigue(attacker.current_fatigue + rules.fatigue_per_attack)
 	attacker.play_attack()
 	await get_tree().create_timer(Rooster.ATTACK_IMPACT_TIME).timeout
 	if not _running or not attacker.is_alive() or not defender.is_alive():
@@ -297,6 +316,9 @@ func _perform_attack(attacker: Rooster, defender: Rooster) -> void:
 			return
 	if result.critical:
 		_shake_camera()
+	# Mana por acerto: errar custa o dano E a mana.
+	attacker.set_mana(attacker.current_mana + (rules.mana_per_critical if result.critical else rules.mana_per_hit))
+	defender.set_mana(defender.current_mana + rules.mana_when_hit)
 	defender.take_damage(result.damage, result.critical or power != null)
 	if not defender.is_alive():
 		_end_round_by_ko(attacker)
@@ -398,7 +420,7 @@ func _finish_round(winner: Rooster, reason: RoundEndReason, ends_match: bool) ->
 	_last_round_reason = reason
 	round_finished.emit(winner, reason)
 	var headline: String = {RoundEndReason.KNOCKOUT: "NOCAUTE!", RoundEndReason.TIME_LEAD: "TEMPO!",
-		RoundEndReason.TIME_DRAW: "TEMPO! EMPATE"}[reason]
+		RoundEndReason.TIME_DRAW: "TEMPO! EMPATE", RoundEndReason.EXHAUSTION: "ESGOTADO!"}[reason]
 	hud.set_ability_ready(false)
 	for rooster: Rooster in [player_rooster, enemy_rooster]:
 		rooster.fighting = false
@@ -418,9 +440,34 @@ func _finish_round(winner: Rooster, reason: RoundEndReason, ends_match: bool) ->
 		start_round()
 
 
-func _finish_match(winner: Rooster) -> void:
+## Fadiga chegou ao máximo: a luta acaba na hora. Jogador esgotado = derrota parcial
+## (mesmo com mais vida); oponente esgotado = vitória do jogador por pontos.
+func _end_match_by_exhaustion() -> void:
+	if not _running:
+		return
+	_running = false
+	_clear_effects()
+	_last_round_reason = RoundEndReason.EXHAUSTION
+	var player_out := player_rooster.is_exhausted()
+	var winner := enemy_rooster if player_out else player_rooster
+	round_finished.emit(winner, RoundEndReason.EXHAUSTION)
+	for rooster: Rooster in [player_rooster, enemy_rooster]:
+		rooster.fighting = false
+		rooster.wants_to_attack = false
+	var who := "seu galo" if player_out else "o oponente"
+	hud.flash_message("ESGOTADO!\n%s não aguenta mais" % who, Color(0.95, 0.45, 0.4) if player_out else Color(1.0, 0.85, 0.2), rules.round_break - 0.3)
+	await get_tree().create_timer(rules.round_break).timeout
+	_finish_match(winner, MatchResult.LOSS_PARTIAL if player_out else MatchResult.WIN_POINTS)
+
+
+func _finish_match(winner: Rooster, forced_result := -1) -> void:
 	_match_over = true
-	result = match_result_for(winner == player_rooster, _last_round_reason == RoundEndReason.KNOCKOUT)
+	if forced_result >= 0:
+		result = forced_result as MatchResult
+	else:
+		result = match_result_for(winner == player_rooster, _last_round_reason == RoundEndReason.KNOCKOUT)
+	# Fadiga: o que subiu na luta vira cansaço, mais o desgaste fixo da carreira.
+	player_data.apply_match_fatigue(player_rooster.current_fatigue, rules.wear_per_match)
 	var game_state := _game_state()
 	var bet: int = game_state.current_bet if game_state else 0
 	last_winnings = economy.winnings(bet, result)
