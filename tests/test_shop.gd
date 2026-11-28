@@ -128,6 +128,27 @@ func _init() -> void:
 	arena.queue_free()
 	await _frames(3)
 
+	# --- Estrela ao completar a arena ---
+	var farm := load("res://data/world/farm_arena.tres") as ArenaData
+	ArenaRun.set_fight(farm, 2)
+	rooster.tiredness = 0.0
+	rooster.stars = 0
+	BattleManager.next_player_data = rooster
+	BattleManager.next_arena = farm
+	BattleManager.next_fight_index = 2
+	arena = load("res://scenes/combat/match_arena.tscn").instantiate()
+	root.add_child(arena)
+	await _frames(5)
+	bm = arena.get_node("BattleManager") as BattleManager
+	bm._is_test_run = true
+	bm._wins = {bm.player_rooster: 2, bm.enemy_rooster: 0}
+	bm._finish_match(bm.player_rooster)
+	await _frames(2)
+	_check(bm.arena_completed and rooster.stars == 1, "completar a arena dá +1 estrela")
+	_check(rooster.starting_mana() == 10.0, "1 estrela = +10 de mana no começo da luta")
+	arena.queue_free()
+	await _frames(3)
+
 	# --- Loja Agro no mundo ---
 	gs.reset_new_game()
 	var hub: Hub = load("res://scenes/world/hub.tscn").instantiate()

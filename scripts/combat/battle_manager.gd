@@ -586,6 +586,8 @@ func _finish_match(winner: Rooster, forced_result := -1) -> void:
 		if arena_completed:
 			last_winnings += arena_data.completion_money
 			last_reputation_change += arena_data.completion_reputation
+			# GDD: vencer uma arena completa = +1 estrela no galo (máx. 4; cada uma dá +10 de mana inicial).
+			player_data.stars = mini(player_data.stars + 1, RoosterData.MAX_STARS)
 	if game_state:
 		game_state.settle_bet(last_winnings, last_reputation_change)
 	_last_bet = bet
@@ -622,7 +624,8 @@ func _result_extra_text(player_won: bool) -> String:
 	if arena_data == null:
 		return ""
 	if arena_completed:
-		return "ARENA COMPLETA! Bônus R$%d e reputação +%d" % [arena_data.completion_money, arena_data.completion_reputation]
+		return "ARENA COMPLETA! Bônus R$%d, reputação +%d e %s agora tem %d★" % [arena_data.completion_money,
+			arena_data.completion_reputation, player_data.nickname, player_data.stars]
 	var next := ArenaRun.next_fight(arena_data)
 	if player_won:
 		return "Próxima: Luta %d/%d contra %s" % [next + 1, arena_data.fight_count(), arena_data.opponents[next].display_name]
