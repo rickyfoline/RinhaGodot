@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/player_character.gd" id="1_player"]
+[ext_resource type="Resource" path="res://data/characters/looks/heir_look.tres" id="2_look"]
+[ext_resource type="Resource" path="res://data/characters/player_move.tres" id="3_move"]
+[ext_resource type="Script" path="res://scripts/characters/voxel_character.gd" id="4_voxel"]
+[ext_resource type="Script" path="res://scripts/characters/character_animator.gd" id="5_anim"]
+[ext_resource type="Resource" path="res://data/characters/anim/player_anim.tres" id="6_anim_settings"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.38
+height = 1.75
+
+[node name="PlayerCharacter" type="CharacterBody3D"]
+script = ExtResource("1_player")
+look = ExtResource("2_look")
+move_settings = ExtResource("3_move")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Model" type="Node3D" parent="."]
+script = ExtResource("4_voxel")
+look = ExtResource("2_look")
+
+[node name="Animator" type="Node" parent="." node_paths=PackedStringArray("character", "body")]
+script = ExtResource("5_anim")
+character = NodePath("../Model")
+body = NodePath("..")
+settings = ExtResource("6_anim_settings")

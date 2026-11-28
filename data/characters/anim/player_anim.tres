@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="CharacterAnimSettings" format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/character_anim_settings.gd" id="1_anim"]
+
+[resource]
+script = ExtResource("1_anim")

@@ -87,3 +87,13 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - **Mana**: regeneração passiva baixa (6/s) e o resto vem de acertos (+12, crítico +18) e de levar golpes (+5). Errar custa o dano e a mana.
 - Tudo ajustável em `data/combat/match_rules.tres` (grupos Fadiga, Regeneração de vida e Mana).
 - Teste: `godot --headless --path . --script res://tests/test_fatigue.gd` deve imprimir `FADIGA_OK`.
+
+## Personagem jogável (Fase 2, parte 1) e animação sem rig
+
+- `scenes/characters/player_character.tscn` (`PlayerCharacter`, um `CharacterBody3D`): anda (WASD/setas, em relação à câmera), corre (Shift) e pula (Espaço). Filhos: `CollisionShape3D` (cápsula), `Model` (o `VoxelCharacter`) e `Animator`.
+- `scripts/characters/character_animator.gd` (`CharacterAnimator`): animação procedural, sem esqueleto, no mesmo estilo dos galos. O corpo inteiro dá um pulinho a cada passo, achata no chão e estica no alto, inclina para a frente correndo, ginga de lado e inclina para dentro das curvas. Pernas e braços balançam girando nas articulações (`get_part()`), a cabeça acena. No pulo estica, abre os braços e dobra as pernas; no pouso achata com um quique. Parado, faz pulinhos leves e entorta a cabeça.
+- Números da animação: `data/characters/anim/player_anim.tres` (`CharacterAnimSettings`: altura e ritmo dos pulinhos, balanço das pernas, inclinação, achatamento, pulo e pouso).
+- Números do movimento: `data/characters/player_move.tres` (`PlayerMoveSettings`: velocidades, aceleração, pulo, gravidade, giro).
+- Pátio de teste: abra `scenes/characters/character_playground.tscn` e aperte **F6**. Tem caixotes para pular em cima; 1 = Herdeiro, 2 = Zé Ninguém. A câmera de lá é provisória (a de 3ª pessoa com `SpringArm3D` ainda é tarefa da Fase 2).
+- Para usar em outra cena: instancie `player_character.tscn` e preencha o campo `Camera` (ou deixe vazio para usar a câmera ativa).
+- Teste: `godot --headless --path . --script res://tests/test_character_motion.gd` deve imprimir `CHARACTER_MOTION_OK`.
