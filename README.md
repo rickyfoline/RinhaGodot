@@ -117,7 +117,7 @@ godot --headless --path . --script res://tests/test_phase0.gd
 
 ## Animação do personagem sem rig
 
-- `scripts/characters/character_animator.gd` (`CharacterAnimator`): animação procedural, sem esqueleto, no mesmo estilo dos galos. É o nó `Animator` dentro de `scenes/player/player.tscn`. O corpo dá um pulinho a cada passo, achata no chão e estica no alto, inclina para a frente correndo, ginga de lado e inclina para dentro das curvas. Pernas e braços balançam girando nas articulações (`get_part()`), a cabeça acena. No pulo estica, abre os braços e dobra as pernas; no pouso achata com um quique. Parado, faz pulinhos leves e entorta a cabeça.
+- `scripts/characters/character_animator.gd` (`CharacterAnimator`): animação procedural, sem esqueleto, no mesmo estilo dos galos. É o nó `Animator` dentro de `scenes/player/player.tscn`. O personagem se move só saltitando: o corpo inteiro dá um pulinho a cada passo, achata no chão e estica no alto, inclina para a frente correndo, ginga de lado e inclina para dentro das curvas. No pulo estica; no pouso achata com um quique. Braços e pernas ficam parados (campo `Animate Limbs` desligado). Ligando esse campo, pernas e braços passam a balançar nas articulações.
 - Números da animação: `data/characters/anim/player_anim.tres` (`CharacterAnimSettings`). Edite no Inspector.
 - Pátio de teste: abra `scenes/characters/character_playground.tscn` e aperte **F6** (caixotes para pular; 1 = Herdeiro, 2 = Zé Ninguém; botão direito + mouse gira a câmera).
 - Para animar outro VoxelCharacter: adicione um nó `Node` com o script `character_animator.gd`, aponte `Character` para o modelo e `Body` para o `CharacterBody3D` que anda.

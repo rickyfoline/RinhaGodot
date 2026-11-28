@@ -1,8 +1,9 @@
 class_name CharacterAnimator
 extends Node
 ## Anima um VoxelCharacter sem esqueleto (sem rig): o corpo inteiro pula, achata,
-## estica e balança, e as partes (Head, ArmL, ArmR, LegL, LegR) giram nas
-## articulações. Mesmo estilo saltitante dos galos (scripts/roosters/rooster.gd).
+## estica e balança. Com `animate_limbs` ligado nas settings, as partes (Head,
+## ArmL, ArmR, LegL, LegR) também giram nas articulações; desligado (padrão),
+## ele só saltita. Mesmo estilo saltitante dos galos (scripts/roosters/rooster.gd).
 ##
 ## Como usar: coloque este nó como filho de um CharacterBody3D e aponte
 ## `character` para o VoxelCharacter e `body` para o corpo. Ele lê a velocidade e
@@ -108,6 +109,11 @@ func _apply_body(hop: float, swing: float, ground: float, moving: float, k: floa
 
 func _apply_limbs(hop: float, swing: float, ground: float, moving: float) -> void:
 	var s := settings
+	if not s.animate_limbs:
+		# Só saltitando: braços, pernas e cabeça ficam parados na pose de descanso.
+		for part_name in ["LegL", "LegR", "ArmL", "ArmR", "Head"]:
+			_rotate_part(part_name, Vector3.ZERO)
+		return
 	var leg_amp := _blend(0.0, s.walk_leg_swing, s.run_leg_swing)
 	var leg := deg_to_rad(swing * leg_amp) * ground
 	var tuck := deg_to_rad(s.air_leg_tuck) * _air

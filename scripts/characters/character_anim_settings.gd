@@ -5,11 +5,15 @@ extends Resource
 ## Edite o .tres em data/characters/anim/ pelo Inspector e rode de novo (F6).
 ## Ângulos em graus, alturas em metros.
 
+## Mexe braços e pernas (balanço ao andar, braços abertos no pulo).
+## Desligado = o personagem se move só saltitando, com o corpo inteiro rígido.
+@export var animate_limbs: bool = false
+
 @export_group("Parado")
 ## Pulinhos por segundo parado (respiração saltitante).
 @export_range(0.0, 6.0) var idle_hops_per_second: float = 1.6
 ## Altura do pulinho parado.
-@export_range(0.0, 0.2) var idle_hop_height: float = 0.02
+@export_range(0.0, 0.2) var idle_hop_height: float = 0.03
 ## Inclinação da cabeça de um lado para o outro, parado.
 @export_range(0.0, 15.0) var idle_head_tilt: float = 4.0
 ## Braços levemente abertos parado.
@@ -19,7 +23,7 @@ extends Resource
 ## Passos por segundo andando (cada passo é um pulinho).
 @export_range(0.5, 8.0) var walk_steps_per_second: float = 3.4
 ## Altura do pulinho a cada passo, andando.
-@export_range(0.0, 0.4) var walk_hop_height: float = 0.07
+@export_range(0.0, 0.4) var walk_hop_height: float = 0.12
 ## Quanto as pernas balançam para frente e para trás, andando.
 @export_range(0.0, 80.0) var walk_leg_swing: float = 32.0
 ## Inclinação do corpo para a frente, andando.
@@ -29,7 +33,7 @@ extends Resource
 
 @export_group("Correndo")
 @export_range(0.5, 10.0) var run_steps_per_second: float = 5.0
-@export_range(0.0, 0.5) var run_hop_height: float = 0.13
+@export_range(0.0, 0.5) var run_hop_height: float = 0.2
 @export_range(0.0, 90.0) var run_leg_swing: float = 48.0
 @export_range(0.0, 40.0) var run_lean: float = 14.0
 @export_range(0.0, 20.0) var run_sway: float = 7.0
@@ -38,7 +42,7 @@ extends Resource
 ## Braço balança esta fração do balanço da perna (sempre ao contrário da perna).
 @export_range(0.0, 2.0) var arm_swing_ratio: float = 0.9
 ## Quanto achata quando o pé encosta no chão em cada passo (0,08 = 8%).
-@export_range(0.0, 0.3) var step_squash: float = 0.07
+@export_range(0.0, 0.3) var step_squash: float = 0.1
 ## Cabeça balança para a frente a cada passo.
 @export_range(0.0, 20.0) var head_nod: float = 5.0
 ## Inclinação para dentro da curva quando o personagem vira.

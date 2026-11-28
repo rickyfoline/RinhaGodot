@@ -14,6 +14,7 @@ var _left_floor := false
 var _landed := false
 var _start_pos := Vector3.ZERO
 var _arm_changed := false
+var _max_hop := 0.0
 
 
 func _initialize() -> void:
@@ -44,8 +45,10 @@ func _physics_process(_delta: float) -> bool:
 				_fail("não correu para a frente: %s" % _player.global_position)
 			if _max_lean < deg_to_rad(6.0):
 				_fail("corpo não inclinou correndo (%.2f rad)" % _max_lean)
-			if _max_leg < deg_to_rad(20.0):
-				_fail("pernas não balançaram (%.2f rad)" % _max_leg)
+			if _max_leg > 0.001:
+				_fail("pernas mexeram com animate_limbs desligado (%.2f rad)" % _max_leg)
+			if _max_hop < 0.08:
+				_fail("não saltitou correndo (%.3f m)" % _max_hop)
 			if _min_squash > 0.97:
 				_fail("não achatou nos passos (%.3f)" % _min_squash)
 			Input.action_press("jump")
@@ -58,8 +61,8 @@ func _physics_process(_delta: float) -> bool:
 				_fail("não pousou")
 			if _max_stretch < 1.08:
 				_fail("não esticou no pulo (%.3f)" % _max_stretch)
-			if not _arm_changed:
-				_fail("braços não abriram no ar")
+			if _arm_changed:
+				_fail("braços mexeram com animate_limbs desligado")
 			Input.action_release("move_forward")
 			Input.action_release("run")
 		200:
@@ -78,6 +81,8 @@ func _physics_process(_delta: float) -> bool:
 			quit(0 if _ok else 1)
 			return true
 	_max_lean = maxf(_max_lean, model.rotation.x)
+	if _player.is_on_floor():
+		_max_hop = maxf(_max_hop, model.position.y)
 	var leg_part := model.get_part("LegL")
 	if leg_part:
 		_max_leg = maxf(_max_leg, absf(leg_part.rotation.x))
@@ -89,7 +94,7 @@ func _physics_process(_delta: float) -> bool:
 		_left_floor = true
 		_max_stretch = maxf(_max_stretch, model.scale.y)
 		var arm := model.get_part("ArmR")
-		if arm and arm.rotation.z > deg_to_rad(20.0):
+		if arm and absf(arm.rotation.z) > 0.001:
 			_arm_changed = true
 	return false
 
