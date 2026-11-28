@@ -61,9 +61,9 @@ func _init() -> void:
 	_check(gs.money == 40, "luta de verdade não ganha dinheiro de teste")
 	bm._on_bet_confirmed(100)
 	_check(bm._betting and gs.money == 40, "aposta maior que o saldo é recusada")
+	bm._is_test_run = true  # luta avulsa: Cancelar reabre a aposta (na arena, volta ao mundo)
 	bm._on_bet_cancelled()
-	_check(not bm._betting and bm._choosing, "Cancelar volta para a escolha da habilidade")
-	bm._on_ability_chosen(0)
+	_check(bm._betting and bm.hud.bet_panel != null and gs.money == 40, "Cancelar não gasta e reabre a aposta")
 	bm._on_bet_confirmed(15)
 	_check(not bm._betting and gs.money == 25 and gs.current_bet == 15, "Confirmar tira R$15 e começa a luta")
 	# Fecha a luta como vitória por pontos.

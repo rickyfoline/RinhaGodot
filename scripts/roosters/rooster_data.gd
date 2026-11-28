@@ -20,6 +20,29 @@ const MAX_STARS := 4
 @export_range(0.0, 100.0) var wear: float = 0.0
 ## Status que ficam no galo entre lutas (ex.: lesão).
 @export var permanent_effects: Array[StatusEffect] = []
+## Habilidades do galo (1 ou 2), usadas na luta com as teclas 1 e 2.
+@export var abilities: Array[AbilityData] = []
+
+## De onde o galo veio. Muda o preço de venda.
+enum Origin { STARTER, STOLEN, BRED, OPPONENT }
+@export var origin: Origin = Origin.STARTER
+## Hora (Unix, segundos) em que o descanso termina. Até lá o galo não descansa de novo nem sai da baia.
+@export var rest_until: float = 0.0
+
+## Habilidades que podem ser sorteadas.
+const ABILITY_POOL := [
+	"res://data/abilities/precise_peck.tres",
+	"res://data/abilities/spur_slash.tres",
+	"res://data/abilities/rage.tres",
+]
+## Atributos que variam de galo para galo (o resto vem igual da espécie).
+const RANDOM_FIELDS := ["health", "stamina", "strength", "accuracy", "attack_speed", "critical_chance", "miss_chance"]
+## Variação sorteada em volta da espécie (0,15 = de −15% a +15%).
+const STAT_SPREAD := 0.15
+## Chance de nascer com 2 habilidades.
+const TWO_ABILITIES_CHANCE := 0.35
+const NAMES := ["Pintado", "Brasa", "Tição", "Faísca", "Zarolho", "Canela", "Trovão", "Bicudo",
+	"Malhado", "Esporão", "Pimenta", "Garoto", "Cacique", "Tufão", "Ligeiro", "Caboclo"]
 
 
 ## Cria um galo novo a partir de uma espécie.
@@ -29,6 +52,110 @@ static func create(from_species: RoosterSpecies, new_nickname := "") -> RoosterD
 	rooster.nickname = new_nickname if new_nickname != "" else from_species.display_name
 	rooster.stats = from_species.base_stats.duplicate()
 	return rooster
+
+
+## Galo com atributos sorteados em volta da espécie e 1 ou 2 habilidades sorteadas.
+static func create_random(from_species: RoosterSpecies, new_nickname := "", rng: RandomNumberGenerator = null,
+		new_origin := Origin.STARTER) -> RoosterData:
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var rooster := create(from_species, new_nickname if new_nickname != "" else random_name(rng))
+	rooster.origin = new_origin
+	for field in RANDOM_FIELDS:
+		var base: float = from_species.base_stats.get(field)
+		rooster.stats.set(field, _clamp_field(field, base * rng.randf_range(1.0 - STAT_SPREAD, 1.0 + STAT_SPREAD)))
+	rooster.abilities = random_abilities(rng, [])
+	return rooster
+
+
+static func random_name(rng: RandomNumberGenerator) -> String:
+	return NAMES[rng.randi() % NAMES.size()]
+
+
+## Sorteia 1 ou 2 habilidades. preferred = habilidades dos pais (mais chance de vir delas).
+static func random_abilities(rng: RandomNumberGenerator, preferred: Array) -> Array[AbilityData]:
+	var count := 2 if rng.randf() < TWO_ABILITIES_CHANCE else 1
+	var result: Array[AbilityData] = []
+	var guard := 0
+	while result.size() < count and guard < 30:
+		guard += 1
+		var pick: AbilityData
+		if not preferred.is_empty() and rng.randf() < 0.85:
+			pick = preferred[rng.randi() % preferred.size()]
+		else:
+			pick = load(ABILITY_POOL[rng.randi() % ABILITY_POOL.size()])
+		if not result.has(pick):
+			result.append(pick)
+	return result
+
+
+## Filhote de dois galos (o ovo do galinheiro): atributos na média dos pais com variação,
+## espécie de um dos pais e habilidades puxadas dos pais (às vezes uma nova).
+static func breed(a: RoosterData, b: RoosterData, rng: RandomNumberGenerator = null) -> RoosterData:
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	var parent_species := a.species if rng.randf() < 0.5 else b.species
+	var child := create(parent_species, random_name(rng))
+	child.origin = Origin.BRED
+	for field in RANDOM_FIELDS:
+		var mid: float = (float(a.stats.get(field)) + float(b.stats.get(field))) * 0.5
+		child.stats.set(field, _clamp_field(field, mid * rng.randf_range(0.92, 1.12)))
+	var pool: Array = []
+	for ability in a.abilities + b.abilities:
+		if not pool.has(ability):
+			pool.append(ability)
+	child.abilities = random_abilities(rng, pool)
+	return child
+
+
+static func _clamp_field(field: String, value: float) -> float:
+	if field in ["accuracy", "critical_chance", "miss_chance"]:
+		return clampf(value, 0.0, 100.0)
+	return maxf(value, 0.01)
+
+
+## Qualidade de 0 a 1: como os atributos estão em relação à espécie (−15% = 0, +15% = 1),
+## com um bônus por ter 2 habilidades.
+func quality() -> float:
+	var total := 0.0
+	var count := 0
+	for field in ["health", "stamina", "strength", "accuracy", "attack_speed", "critical_chance"]:
+		var base: float = species.base_stats.get(field)
+		if base <= 0.0:
+			continue
+		total += float(stats.get(field)) / base
+		count += 1
+	var ratio := total / maxf(count, 1)
+	var q := clampf((ratio - (1.0 - STAT_SPREAD)) / (2.0 * STAT_SPREAD), 0.0, 1.0)
+	if abilities.size() >= 2:
+		q = minf(q + 0.15, 1.0)
+	return q
+
+
+## Preço no Mercado Negro: roubado vale pouco, criado (do ovo) vale mais.
+func sell_price() -> int:
+	var q := quality()
+	match origin:
+		Origin.STOLEN:
+			return 5 + roundi(5.0 * q)
+		Origin.BRED:
+			return 25 + roundi(15.0 * q)
+	return 10 + roundi(5.0 * q)
+
+
+func origin_text() -> String:
+	return ["inicial", "roubado", "criado", "rival"][origin]
+
+
+## Ainda descansando? (bloqueado na baia)
+func is_resting(now: float) -> bool:
+	return now < rest_until
+
+
+func rest_seconds_left(now: float) -> int:
+	return maxi(ceili(rest_until - now), 0)
 
 
 ## Fadiga total (cansaço + desgaste), de 0 a 100.
@@ -99,6 +226,9 @@ func to_dict() -> Dictionary:
 		"tiredness": tiredness,
 		"wear": wear,
 		"permanent_effects": effects,
+		"abilities": abilities.map(func(a: AbilityData) -> String: return a.resource_path),
+		"origin": int(origin),
+		"rest_until": rest_until,
 	}
 
 
@@ -118,4 +248,10 @@ static func from_dict(data: Dictionary) -> RoosterData:
 		var effect := load(String(path)) as StatusEffect
 		if effect:
 			rooster.permanent_effects.append(effect)
+	for path in data.get("abilities", []):
+		var ability := load(String(path)) as AbilityData
+		if ability:
+			rooster.abilities.append(ability)
+	rooster.origin = clampi(int(data.get("origin", Origin.STARTER)), 0, Origin.size() - 1) as Origin
+	rooster.rest_until = float(data.get("rest_until", 0.0))
 	return rooster

@@ -83,6 +83,7 @@ func _init() -> void:
 	_check(bm.hud.fight_info_label != null and bm.hud.fight_info_label.text.contains("Com fome"), "HUD avisa a fome na luta")
 	fighter.satiety = 60.0
 	bm._is_test_run = true  # não grava o save do jogador
+	gs.current_bet = 10  # luta valendo dinheiro (aposta 0 não gasta saciedade)
 	bm._wins = {bm.player_rooster: 2, bm.enemy_rooster: 0}
 	bm._finish_match(bm.player_rooster)
 	_check(is_equal_approx(fighter.satiety, 60.0 - rules.satiety_per_match), "luta gasta %d de saciedade" % roundi(rules.satiety_per_match))
@@ -120,6 +121,7 @@ func _init() -> void:
 	bm._is_test_run = true
 	bm._wins = {bm.player_rooster: 0, bm.enemy_rooster: 2}
 	bm.player_rooster.current_fatigue = 100.0
+	gs.current_bet = 10
 	bm._finish_match(bm.enemy_rooster)
 	await _frames(2)
 	var result_panel := bm.hud.get_node_or_null("ResultPanel")
@@ -148,12 +150,12 @@ func _init() -> void:
 	screen.rules = coop
 	root.add_child(screen)
 	await _frames(2)
-	_check(screen.feed_button.text.contains("×1") and not screen.feed_button.disabled, "botão mostra 1 ração")
-	screen.feed_button.pressed.emit()
+	_check(screen.slot_buttons[0]["feed"].text.contains("×1") and not screen.slot_buttons[0]["feed"].disabled, "botão mostra 1 ração")
+	screen.slot_buttons[0]["feed"].pressed.emit()
 	_check(is_equal_approx(pet.satiety, 75.0) and gs.item_count(&"feed_corn") == 0, "alimentar: +35 e gasta a ração")
-	_check(screen.feed_button.disabled, "sem ração, botão desliga")
+	_check(screen.slot_buttons[0]["feed"].disabled, "sem ração, botão desliga")
 	screen.feed()
-	screen.rest_button.pressed.emit()
+	screen.slot_buttons[0]["rest"].pressed.emit()
 	_check(pet.tiredness < 50.0 and screen.message_text().contains("descansou"), "descansar tira cansaço")
 	var closed := [false]
 	screen.closed.connect(func() -> void: closed[0] = true)

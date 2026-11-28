@@ -93,6 +93,8 @@ var last_winnings := 0
 var last_reputation_change := 0
 
 var player_ability: AbilityData
+## Habilidades do galo do jogador nesta luta (1 ou 2, teclas 1 e 2).
+var player_slots: Array[AbilityData] = []
 var round_number := 0
 var round_time_left := 0.0
 
@@ -156,7 +158,7 @@ func _ready() -> void:
 	if info != "":
 		hud.set_fight_info(info)
 	hud.go_to_world_pressed.connect(_on_go_to_world)
-	hud.ability_pressed.connect(func() -> void: try_activate_ability(player_rooster))
+	hud.ability_pressed.connect(func(slot: int) -> void: try_activate_ability(player_rooster, slot))
 	hud.ability_chosen.connect(_on_ability_chosen)
 	hud.next_match_pressed.connect(_on_next_match)
 	hud.back_to_coop_pressed.connect(_on_back_to_coop)
@@ -169,18 +171,28 @@ func _ready() -> void:
 	if not player_data.can_fight(rules.max_fatigue):
 		_show_exhausted()
 		return
-	_choosing = true
-	hud.show_ability_picker(player_abilities, clampi(last_choice, 0, player_abilities.size() - 1))
+	# As habilidades vêm do galo (1 ou 2). Galo sem habilidade (teste avulso) usa a da lista.
+	if player_data.abilities.is_empty() and not player_abilities.is_empty():
+		_set_player_slots([player_abilities[clampi(last_choice, 0, player_abilities.size() - 1)]])
+	else:
+		_set_player_slots(player_data.abilities)
+	_open_bet()
 
 
+func _set_player_slots(list: Array) -> void:
+	player_slots.clear()
+	for ability in list:
+		player_slots.append(ability)
+	player_ability = player_slots[0] if not player_slots.is_empty() else null
+	hud.set_abilities(player_slots)
+
+
+## Testes e simulação: troca as habilidades do galo pela da lista `player_abilities` e abre a aposta.
 func _on_ability_chosen(index: int) -> void:
-	if not _choosing or index < 0 or index >= player_abilities.size():
+	if index < 0 or index >= player_abilities.size() or _running or _match_over:
 		return
-	_choosing = false
 	last_choice = index
-	player_ability = player_abilities[index]
-	hud.hide_ability_picker()
-	hud.set_ability(player_ability)
+	_set_player_slots([player_abilities[index]])
 	_open_bet()
 
 
@@ -220,9 +232,11 @@ func _on_bet_cancelled() -> void:
 		return
 	_betting = false
 	hud.hide_bet_modal()
-	hud.hide_ability()
-	_choosing = true
-	hud.show_ability_picker(player_abilities, clampi(last_choice, 0, player_abilities.size() - 1))
+	# Desistiu antes de lutar: volta ao mundo (luta avulsa de teste: abre a aposta de novo).
+	if _is_test_run:
+		_open_bet()
+	else:
+		_on_go_to_world()
 
 
 func _game_state() -> Node:
@@ -260,7 +274,8 @@ func start_round() -> void:
 	round_time_left = rules.round_time_limit
 	hud.set_round(round_number)
 	hud.set_time(round_time_left)
-	hud.set_ability_ready(false)
+	for slot in 2:
+		hud.set_ability_ready(false, slot)
 	_refresh_item_hint()
 	hud.flash_message("ROUND %d" % round_number, Color.WHITE, 0.9)
 	# Com item de luta no Bolso, o intervalo antes do round dura mais para dar tempo de usar.
@@ -298,7 +313,7 @@ func _process(delta: float) -> void:
 	if player_rooster.is_exhausted() or enemy_rooster.is_exhausted():
 		_end_match_by_exhaustion()
 		return
-	hud.set_ability_ready(can_afford_ability(player_rooster))
+	_refresh_ability_buttons()
 	if enemy_ai.update(delta, enemy_rooster, player_rooster, enemy_ability,
 			can_afford_ability(enemy_rooster), round_time_left):
 		try_activate_ability(enemy_rooster)
@@ -340,15 +355,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().reload_current_scene()
 		KEY_SPACE:
 			if not _betting:
-				try_activate_ability(player_rooster)
+				try_activate_ability(player_rooster, 0)
 		KEY_F:
 			use_fight_item()
-		KEY_1, KEY_2, KEY_3:
-			if _choosing:
-				_on_ability_chosen(event.keycode - KEY_1)
-		KEY_ENTER, KEY_KP_ENTER:
-			if _choosing:
-				_on_ability_chosen(last_choice)
+		KEY_1, KEY_KP_1:
+			if not _betting:
+				try_activate_ability(player_rooster, 0)
+		KEY_2, KEY_KP_2:
+			if not _betting:
+				try_activate_ability(player_rooster, 1)
 
 
 # --- Ataque --------------------------------------------------------------------
@@ -455,21 +470,24 @@ func use_heal_item() -> String:
 	return text
 
 
-func ability_of(rooster: Rooster) -> AbilityData:
-	return player_ability if rooster == player_rooster else enemy_ability
+## Habilidade do galo no slot (0 = tecla 1, 1 = tecla 2). O oponente só tem uma.
+func ability_of(rooster: Rooster, slot := 0) -> AbilityData:
+	if rooster == player_rooster:
+		return player_slots[slot] if slot < player_slots.size() else null
+	return enemy_ability if slot == 0 else null
 
 
-## true se o galo tem mana suficiente para o custo da habilidade dele.
-func can_afford_ability(rooster: Rooster) -> bool:
-	var ability := ability_of(rooster)
+## true se o galo tem mana suficiente para o custo da habilidade do slot.
+func can_afford_ability(rooster: Rooster, slot := 0) -> bool:
+	var ability := ability_of(rooster, slot)
 	return ability != null and rooster.current_mana >= ability.mana_cost - 0.001
 
 
-## Ativa a habilidade do galo, se tiver mana para o custo dela. Retorna true se ativou.
-func try_activate_ability(rooster: Rooster) -> bool:
-	if not _running or not rooster.is_alive() or not can_afford_ability(rooster):
+## Ativa a habilidade do slot, se tiver mana para o custo dela. Retorna true se ativou.
+func try_activate_ability(rooster: Rooster, slot := 0) -> bool:
+	if not _running or not rooster.is_alive() or not can_afford_ability(rooster, slot):
 		return false
-	var ability := ability_of(rooster)
+	var ability := ability_of(rooster, slot)
 	rooster.set_mana(rooster.current_mana - ability.mana_cost)
 	rooster.show_ability(ability.display_name + "!", ability.color)
 	_shake_camera(0.7)
@@ -490,8 +508,13 @@ func try_activate_ability(rooster: Rooster) -> bool:
 			# O próximo ataque já vem mais cedo.
 			_cooldowns[rooster] = _cooldowns.get(rooster, 0.0) / (1.0 + ability.attack_speed_bonus)
 	if rooster == player_rooster:
-		hud.set_ability_ready(can_afford_ability(rooster))
+		_refresh_ability_buttons()
 	return true
+
+
+func _refresh_ability_buttons() -> void:
+	for slot in player_slots.size():
+		hud.set_ability_ready(_running and can_afford_ability(player_rooster, slot), slot)
 
 
 func _clear_effects() -> void:
@@ -532,7 +555,8 @@ func _finish_round(winner: Rooster, reason: RoundEndReason, ends_match: bool) ->
 	round_finished.emit(winner, reason)
 	var headline: String = {RoundEndReason.KNOCKOUT: "NOCAUTE!", RoundEndReason.TIME_LEAD: "TEMPO!",
 		RoundEndReason.TIME_DRAW: "TEMPO! EMPATE", RoundEndReason.EXHAUSTION: "ESGOTADO!"}[reason]
-	hud.set_ability_ready(false)
+	for slot in 2:
+		hud.set_ability_ready(false, slot)
 	for rooster: Rooster in [player_rooster, enemy_rooster]:
 		rooster.fighting = false
 		rooster.wants_to_attack = false
@@ -577,11 +601,13 @@ func _finish_match(winner: Rooster, forced_result := -1) -> void:
 		result = forced_result as MatchResult
 	else:
 		result = match_result_for(winner == player_rooster, _last_round_reason == RoundEndReason.KNOCKOUT)
-	# Fadiga: o que subiu na luta vira cansaço, mais o desgaste fixo da carreira.
-	player_data.apply_match_fatigue(player_rooster.current_fatigue, rules.wear_per_match)
-	player_data.satiety = maxf(player_data.satiety - rules.satiety_per_match, 0.0)
 	var game_state := _game_state()
 	var bet: int = game_state.current_bet if game_state else 0
+	# Luta valendo dinheiro desgasta: o que subiu de fadiga vira cansaço, mais o desgaste fixo,
+	# e o galo gasta saciedade. Luta com aposta 0 (treino) não gasta nada.
+	if bet > 0 or not rules.free_fights_cost_nothing:
+		player_data.apply_match_fatigue(player_rooster.current_fatigue, rules.wear_per_match)
+		player_data.satiety = maxf(player_data.satiety - rules.satiety_per_match, 0.0)
 	last_winnings = economy.winnings(bet, result)
 	last_reputation_change = economy.reputation_for(result)
 	if arena_data:

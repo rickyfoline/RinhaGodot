@@ -53,7 +53,8 @@ func _init() -> void:
 	await process_frame
 	_check(is_equal_approx(bm.player_rooster.current_fatigue, 40.0), "luta começa com a fadiga do galo")
 	bm._on_ability_chosen(0)
-	bm._on_bet_confirmed(0)
+	root.get_node("GameState").money = 100
+	bm._on_bet_confirmed(5)  # aposta 0 não desgasta: aqui vale dinheiro
 	await create_timer(1.3).timeout
 	bm.player_rooster.current_health = 60.0
 	var fat_before := bm.player_rooster.current_fatigue
@@ -98,7 +99,8 @@ func _init() -> void:
 	bm = _arena(RoosterData.create(caipira, "Carijó"))
 	await process_frame
 	bm._on_ability_chosen(0)
-	bm._on_bet_confirmed(0)
+	root.get_node("GameState").money = 100
+	bm._on_bet_confirmed(5)  # aposta 0 não desgasta: aqui vale dinheiro
 	await create_timer(1.3).timeout
 	done = [null, -1]
 	bm.match_finished.connect(func(w: Rooster, r: int) -> void: done[0] = w; done[1] = r)

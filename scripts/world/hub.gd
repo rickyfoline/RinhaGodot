@@ -43,6 +43,8 @@ var interactables: Array[Interactable] = []
 var coop_screen: CoopScreen
 ## Tela de loja aberta (null = fechada).
 var shop_screen: ShopScreen
+## Mercado Negro aberto (null = fechado).
+var market_screen: MarketScreen
 
 var _rng := RandomNumberGenerator.new()
 var _xforms: Array[Transform3D] = []
@@ -107,6 +109,8 @@ func _on_used(item: Interactable) -> void:
 			open_coop()
 		&"farm_store":
 			open_shop(farm_store)
+		&"black_market":
+			open_market()
 		&"steal":
 			_steal_rooster(item)
 		_:
@@ -138,6 +142,25 @@ func open_shop(shop: ShopData) -> void:
 	add_child(shop_screen)
 	_set_player_enabled(false)
 	hud.show_prompt(null)
+
+
+## Mercado Negro: vender galos.
+func open_market() -> void:
+	if shop_screen or coop_screen or market_screen:
+		return
+	market_screen = MarketScreen.new()
+	market_screen.closed.connect(_on_market_closed)
+	add_child(market_screen)
+	_set_player_enabled(false)
+	hud.show_prompt(null)
+
+
+func _on_market_closed() -> void:
+	market_screen = null
+	_set_player_enabled(true)
+	hud.show_prompt(player._target)
+	hud.refresh(_game_state(), farm_arena)
+	_autosave()
 
 
 func _on_shop_closed() -> void:
@@ -173,7 +196,11 @@ func _enter_arena() -> void:
 	if gs == null or gs.owned_roosters.is_empty():
 		hud.toast("Você não tem galo para lutar.")
 		return
-	var rooster: RoosterData = gs.owned_roosters[0]
+	var rooster: RoosterData = gs.active_rooster()
+	if rooster.is_resting(gs.now()):
+		var left := rooster.rest_seconds_left(gs.now())
+		hud.toast("%s está descansando na baia (falta %d:%02d). Escolha outro galo no galinheiro." % [rooster.nickname, left / 60, left % 60])
+		return
 	if not rooster.can_fight():
 		hud.toast("%s está exausto. Deixe ele descansar no galinheiro." % rooster.nickname)
 		return
@@ -371,25 +398,27 @@ func _neighbor_rooster(pos: Vector3, owner_name: String) -> void:
 	rooster.position = pos
 	rooster.rotation.y = _rng.randf_range(-PI, PI)
 	add_child(rooster)
-	var data := RoosterData.create(load(info[0]), info[1])
+	# O mesmo RoosterData é o que o jogador leva ao roubar (atributos e visual iguais).
+	var data := RoosterData.create_random(load(info[0]), info[1], _rng, RoosterData.Origin.STOLEN)
 	rooster.setup(data)
 	var item := _add_interactable(pos, "Roubar o galo de %s (reputação −%d)" % [owner_name, info[2]], &"steal", true, 1.2)
 	item.set_meta("owner", owner_name)
 	item.set_meta("rooster", rooster)
+	item.set_meta("data", data)
 
 
-## Zé Ninguém (decisão G6): rouba o primeiro galo de um vizinho. Custa reputação.
+## Rouba o galo de um vizinho (Zé Ninguém começa assim). Precisa de baia livre e custa reputação.
 func _steal_rooster(item: Interactable) -> void:
 	var gs := _game_state()
 	if gs == null:
 		return
-	if not gs.owned_roosters.is_empty():
-		hud.toast("Você já tem galo. Roubar mais vem depois do MVP.")
+	if not gs.has_free_slot():
+		hud.toast("O galinheiro está cheio (%d baias). Venda um galo no Mercado Negro antes." % gs.coop_slots)
 		return
 	var owner_name: String = item.get_meta("owner")
 	var info: Array = NEIGHBOR_ROOSTERS[owner_name]
-	var data := RoosterData.create(load(info[0]), info[1])
-	gs.owned_roosters.append(data)
+	var data: RoosterData = item.get_meta("data")
+	gs.add_rooster(data)
 	gs.stolen_from.append(owner_name)
 	gs.reputation -= int(info[2])
 	var node: Node3D = item.get_meta("rooster")
@@ -499,17 +528,18 @@ func _build_shops() -> void:
 		[Vector3(10, 0, -1.5), Vector3(6, 3.2, 4.5), Color("e8d6a8"), Color("3f7a3a"), "Loja Agro", &"farm_store", Color("3f7a3a")],
 		[Vector3(18.5, 0, -1.5), Vector3(5.5, 3.0, 4.5), Color("f0b8a0"), Color("8f3a2a"), "Buteco do Zé", &"bar", Color("c0392b")],
 		[Vector3(25.5, 0, 9.5), Vector3(3, 2.4, 2.5), Color("4a78b5"), Color("2f4f7f"), "Banca", &"newsstand", Color("f2c14e")],
+		[Vector3(26, 0, -1.5), Vector3(4.5, 2.8, 4.0), Color("4a3f55"), Color("2a2230"), "Mercado Negro", &"black_market", Color("8a6fb5")],
 	]
 	for s in shops:
 		var facing := 1 if s[0].z < 4.0 else -1
 		var door := _house(s[0], s[1], s[2], s[3], facing, s[6])
 		# Placa grande na fachada.
 		_sign(Vector3(s[0].x, s[1].y - 0.45, s[0].z + facing * (s[1].z * 0.5 + 0.15)), s[4], 52, Color("ffe9a0"))
-		_add_interactable(door, s[4], s[5], s[5] == &"farm_store")
+		_add_interactable(door, s[4], s[5], s[5] in [&"farm_store", &"black_market"])
 	# Mesinhas do buteco.
 	for x in [16.5, 20.5]:
 		_box(Vector3(x, 0.4, 1.8), Vector3(0.9, 0.8, 0.9), Color("d0d0d0"))
-	_tree(Vector3(29, 0, -2))
+	_tree(Vector3(31.5, 0, -4))
 	_tree(Vector3(31, 0, 13))
 
 

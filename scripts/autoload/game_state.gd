@@ -30,6 +30,14 @@ var inventory: Dictionary = {}
 var inventory_capacity: int = 6
 ## Progresso da arena atual (Fase 7): região, arena e índice da luta.
 var arena_progress: Dictionary = {}
+## Baias do galinheiro: quantos galos dá para ter (mínimo 2, para dar para criar).
+var coop_slots: int = 2
+## Índice em owned_roosters do galo que vai para a luta.
+var active_index: int = 0
+## Ovo no ninho: {} ou {"ready_at": hora Unix, "rooster": dicionário do filhote}.
+var egg: Dictionary = {}
+## Só para testes: soma segundos ao relógio (descanso e ovo usam o relógio real).
+var time_offset: float = 0.0
 ## Vizinhos que já tiveram o galo roubado (Fase 1, Zé Ninguém).
 var stolen_from: Array[String] = []
 ## Valor apostado na luta atual (Fase 5).
@@ -51,6 +59,9 @@ func reset_new_game() -> void:
 	current_bet = 0
 	heal_uses_left = HEAL_USES_PER_BREAK
 	stolen_from = []
+	coop_slots = 2
+	active_index = 0
+	egg = {}
 
 
 ## Começa um jogo novo com o personagem escolhido na Fase 1.
@@ -60,9 +71,44 @@ func start_new_game(option: CharacterOption) -> void:
 	money = option.starting_money
 	reputation = option.starting_reputation
 	if option.starter_species:
-		owned_roosters.append(RoosterData.create(option.starter_species, option.starter_nickname))
+		owned_roosters.append(RoosterData.create_random(option.starter_species, option.starter_nickname))
 	if option.starting_feed > 0:
 		add_item(&"feed_corn", option.starting_feed)
+
+
+## Relógio usado pelo descanso e pelo ovo (segundos Unix, continua com o jogo fechado).
+func now() -> float:
+	return Time.get_unix_time_from_system() + time_offset
+
+
+## Galo que vai para a luta (null se não tem galo).
+func active_rooster() -> RoosterData:
+	if owned_roosters.is_empty():
+		return null
+	active_index = clampi(active_index, 0, owned_roosters.size() - 1)
+	return owned_roosters[active_index]
+
+
+func has_free_slot() -> bool:
+	return owned_roosters.size() < coop_slots
+
+
+## Põe um galo numa baia livre. Retorna false se o galinheiro está cheio.
+func add_rooster(rooster: RoosterData) -> bool:
+	if rooster == null or not has_free_slot():
+		return false
+	owned_roosters.append(rooster)
+	return true
+
+
+## Tira um galo (venda). Ajusta qual é o galo da luta.
+func remove_rooster(rooster: RoosterData) -> void:
+	var index := owned_roosters.find(rooster)
+	if index < 0:
+		return
+	owned_roosters.remove_at(index)
+	if active_index >= index and active_index > 0:
+		active_index -= 1
 
 
 ## Já existe um jogo em andamento (personagem escolhido)?
@@ -135,6 +181,9 @@ func to_dict() -> Dictionary:
 		"inventory_capacity": inventory_capacity,
 		"arena_progress": arena_progress.duplicate(true),
 		"stolen_from": stolen_from.duplicate(),
+		"coop_slots": coop_slots,
+		"active_index": active_index,
+		"egg": egg.duplicate(true),
 	}
 
 
@@ -153,3 +202,6 @@ func from_dict(data: Dictionary) -> void:
 	arena_progress = data.get("arena_progress", {})
 	for who in data.get("stolen_from", []):
 		stolen_from.append(String(who))
+	coop_slots = maxi(int(data.get("coop_slots", 2)), 2)
+	active_index = int(data.get("active_index", 0))
+	egg = data.get("egg", {})
