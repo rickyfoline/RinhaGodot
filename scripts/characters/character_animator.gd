@@ -22,6 +22,10 @@ extends Node
 var walk_speed := 2.2
 var run_speed := 4.6
 
+## Carregando algo na frente do peito: braços ficam esticados para a frente, parados.
+var carry_pose := false
+## Ângulo dos braços na pose de carregar (graus; negativo = para a frente).
+var carry_arm_angle := -55.0
 var _phase := 0.0        # avança a cada frame; abs(sin) = pulinho, sin = balanço das pernas
 var _time := 0.0
 var _gait := 0.0         # 0 = parado, 1 = andando, 2 = correndo (suavizado)
@@ -113,6 +117,7 @@ func _apply_limbs(hop: float, swing: float, ground: float, moving: float) -> voi
 		# Só saltitando: braços, pernas e cabeça ficam parados na pose de descanso.
 		for part_name in ["LegL", "LegR", "ArmL", "ArmR", "Head"]:
 			_rotate_part(part_name, Vector3.ZERO)
+		_apply_carry_pose()
 		return
 	var leg_amp := _blend(0.0, s.walk_leg_swing, s.run_leg_swing)
 	var leg := deg_to_rad(swing * leg_amp) * ground
@@ -126,11 +131,20 @@ func _apply_limbs(hop: float, swing: float, ground: float, moving: float) -> voi
 	spread += deg_to_rad(4.0) * hop * moving  # braço "quica" junto com o passo
 	_rotate_part("ArmL", Vector3(arm, 0.0, -spread))
 	_rotate_part("ArmR", Vector3(-arm, 0.0, spread))
+	_apply_carry_pose()
 
 	# Cabeça: acena a cada passo, compensa a inclinação e entorta um pouco parada.
 	var nod := deg_to_rad(s.head_nod) * (1.0 - hop) * moving
 	var tilt := deg_to_rad(s.idle_head_tilt) * sin(_time * 0.9) * (1.0 - moving)
 	_rotate_part("Head", Vector3(nod - deg_to_rad(_lean) * 0.4, 0.0, tilt))
+
+
+func _apply_carry_pose() -> void:
+	if not carry_pose:
+		return
+	var a := deg_to_rad(carry_arm_angle)
+	_rotate_part("ArmL", Vector3(a, 0.0, deg_to_rad(-6.0)))
+	_rotate_part("ArmR", Vector3(a, 0.0, deg_to_rad(6.0)))
 
 
 func _rotate_part(part_name: String, euler: Vector3) -> void:

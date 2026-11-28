@@ -68,8 +68,16 @@ func _make_label(size: int, color: Color) -> Label:
 	return label
 
 
+## Texto fixo enquanto o jogador carrega algo ("E: Soltar ..."); vazio = usa o alvo.
+var carry_text := ""
+
+
 ## Mostra "E: <ação>" (ou esconde quando não há nada perto).
 func show_prompt(target: Interactable) -> void:
+	if carry_text != "":
+		_prompt.text = carry_text
+		_prompt.visible = true
+		return
 	if target == null:
 		_prompt.visible = false
 		return

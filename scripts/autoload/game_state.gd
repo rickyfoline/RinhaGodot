@@ -45,6 +45,8 @@ var current_bet: int = 0
 ## Curas que ainda dá para usar até a próxima luta (GDD: até 2 entre as lutas).
 const HEAL_USES_PER_BREAK := 2
 var heal_uses_left: int = HEAL_USES_PER_BREAK
+## O saco de ração do quintal já foi guardado no galinheiro (Fase 2; 1 vez por jogo).
+var feed_sack_stored: bool = false
 
 
 ## Volta tudo ao estado de um jogo novo.
@@ -62,6 +64,7 @@ func reset_new_game() -> void:
 	coop_slots = 2
 	active_index = 0
 	egg = {}
+	feed_sack_stored = false
 
 
 ## Começa um jogo novo com o personagem escolhido na Fase 1.
@@ -184,6 +187,7 @@ func to_dict() -> Dictionary:
 		"coop_slots": coop_slots,
 		"active_index": active_index,
 		"egg": egg.duplicate(true),
+		"feed_sack_stored": feed_sack_stored,
 	}
 
 
@@ -205,3 +209,4 @@ func from_dict(data: Dictionary) -> void:
 	coop_slots = maxi(int(data.get("coop_slots", 2)), 2)
 	active_index = int(data.get("active_index", 0))
 	egg = data.get("egg", {})
+	feed_sack_stored = bool(data.get("feed_sack_stored", false))

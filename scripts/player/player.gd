@@ -5,11 +5,13 @@ extends CharacterBody3D
 ## pelo nó Animator (CharacterAnimator: pulinhos, achatar/esticar e balanços, sem rig).
 ##
 ## Controles: WASD/setas andam (relativo à câmera), Shift corre, Espaço pula,
-## E interage com a porta/objeto mais perto. Mouse gira a câmera (botão direito
+## E interage com a porta/objeto mais perto, ou pega/solta um objeto (Grabbable). Mouse gira a câmera (botão direito
 ## segurado), roda do mouse aproxima/afasta.
 
 ## Emitido quando o alvo de interação muda (null = nada por perto). A HUD do mundo mostra o texto.
 signal interactable_changed(target: Interactable)
+## Emitido ao pegar (item) ou soltar (null) um objeto.
+signal carried_changed(item: Grabbable)
 
 @export_group("Movimento")
 @export var walk_speed: float = 3.2
@@ -20,6 +22,8 @@ signal interactable_changed(target: Interactable)
 ## Quão rápido o corpo gira para a direção do movimento.
 @export var turn_speed: float = 12.0
 @export var acceleration: float = 18.0
+## Velocidade carregando algo (multiplica a de andar; não dá para correr).
+@export var carry_speed_multiplier: float = 0.85
 
 @export_group("Câmera")
 @export var mouse_sensitivity: float = 0.005
@@ -33,6 +37,11 @@ signal interactable_changed(target: Interactable)
 @export var looks: Array[CharacterLook] = []
 
 var _target: Interactable
+## Objeto que o jogador está carregando (null = mãos livres).
+var carrying: Grabbable
+## Quem decide o que acontece ao soltar (ex.: o mundo guarda a ração no galinheiro).
+## Recebe o Grabbable e retorna true se cuidou dele; senão, ele cai na frente do jogador.
+var drop_handler: Callable
 var _nearby: Array[Interactable] = []
 var _rotating_camera := false
 
@@ -72,8 +81,43 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera_yaw.rotate_y(-motion.relative.x * mouse_sensitivity)
 		camera_pitch.rotation.x = clampf(camera_pitch.rotation.x - motion.relative.y * mouse_sensitivity,
 			deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
-	elif event.is_action_pressed("grab") and _target:
+	elif event.is_action_pressed("grab"):
+		use_grab()
+
+
+## Tecla E: solta o que carrega, pega um objeto ou interage com o alvo.
+func use_grab() -> void:
+	if carrying:
+		drop_carried()
+	elif _target and _target.get_parent() is Grabbable:
+		pick_up(_target.get_parent() as Grabbable)
+	elif _target:
 		_target.interact(self)
+
+
+func pick_up(item: Grabbable) -> void:
+	if carrying or item.is_carried():
+		return
+	_nearby.erase(item.pickup)
+	item.grab(self, body)
+	carrying = item
+	animator.carry_pose = true
+	_pick_target()
+	carried_changed.emit(item)
+
+
+## Solta o objeto. Se o drop_handler cuidar dele (ex.: guardou), ele não cai no chão.
+func drop_carried() -> void:
+	if carrying == null:
+		return
+	var item := carrying
+	carrying = null
+	animator.carry_pose = false
+	if drop_handler.is_valid() and drop_handler.call(item):
+		carried_changed.emit(null)
+		return
+	item.drop(get_parent(), body.global_transform.basis.z)
+	carried_changed.emit(null)
 
 
 func _physics_process(delta: float) -> void:
@@ -87,6 +131,8 @@ func _physics_process(delta: float) -> void:
 	direction.y = 0.0
 	direction = direction.normalized() * minf(input.length(), 1.0)
 	var speed := walk_speed * (run_multiplier if Input.is_action_pressed("run") else 1.0)
+	if carrying:
+		speed = walk_speed * carry_speed_multiplier
 	var target_velocity := direction * speed
 	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
@@ -104,7 +150,7 @@ func face(yaw: float) -> void:
 
 
 func _on_area_entered(area: Area3D) -> void:
-	if area is Interactable:
+	if area is Interactable and not (carrying and area == carrying.pickup):
 		_nearby.append(area)
 		_pick_target()
 
@@ -118,6 +164,8 @@ func _pick_target() -> void:
 	var best: Interactable = null
 	var best_dist := INF
 	for item in _nearby:
+		if not is_instance_valid(item) or not item.monitorable:
+			continue
 		var d := global_position.distance_to(item.global_position)
 		if d < best_dist:
 			best = item

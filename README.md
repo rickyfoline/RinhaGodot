@@ -30,6 +30,7 @@ RPG de criação e rinha de galos voxel, feito em **Godot 4.7** com GDScript.
 | Correr | Shift |
 | Pular | Espaço |
 | Pegar / soltar / interagir | E |
+| (carregando) | anda mais devagar, não corre |
 | Girar a câmera (mundo) | segurar botão direito do mouse |
 | Zoom (mundo) | roda do mouse |
 | Confirmar | Enter / clique |
@@ -168,3 +169,10 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - Cada espécie diz quais casas da paleta são corpo, asas, peito e destaque (grupo **Cores do modelo** no Inspector do `.tres` da espécie).
 - A pelagem fica em `RoosterData.coat_id`: sorteada em `create_random`, herdada no ovo (`breed`: 45% de cada pai, 10% de pelagem nova) e salva no save. Galo sem pelagem aparece com as cores da espécie.
 - Teste: `godot --headless --path . --script res://tests/test_coats.gd` deve imprimir `COATS_OK`.
+
+## Fase 2 — Pegar e soltar
+
+- `Grabbable` (`scripts/world/grabbable.gd`): objeto com um `Interactable` "Pegar …". **E** pega (vai para a frente do peito e acompanha os pulinhos do personagem, braços esticados para a frente) e **E** de novo solta (cai na frente do jogador, procurando o chão com um raio).
+- No quintal há um **Saco de Ração**. Solto perto da porta do galinheiro, vira **+3 Ração de Milho** no Bolso (1 vez por jogo, salvo em `feed_sack_stored`). Solto em outro lugar, só cai no chão.
+- Carregando, o jogador anda a 85% da velocidade e não corre.
+- Teste: `godot --headless --path . --script res://tests/test_grab.gd` deve imprimir `PEGAR_OK`.

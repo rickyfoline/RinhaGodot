@@ -45,6 +45,14 @@ var coop_screen: CoopScreen
 var shop_screen: ShopScreen
 ## Mercado Negro aberto (null = fechado).
 var market_screen: MarketScreen
+## Saco de ração do quintal (Fase 2: pegar e soltar). null depois de guardado.
+var feed_sack: Grabbable
+
+## Onde soltar o saco para guardar no galinheiro, e quantas rações ele vale.
+const COOP_DROP_POINT := Vector3(-4.2, 0, 22.5)
+const COOP_DROP_RADIUS := 2.6
+const FEED_SACK_ITEM := &"feed_corn"
+const FEED_SACK_AMOUNT := 3
 
 var _rng := RandomNumberGenerator.new()
 var _xforms: Array[Transform3D] = []
@@ -63,6 +71,8 @@ func _ready() -> void:
 	var arrived_at_coop := spawn_point == &"coop"
 	_place_player()
 	player.interactable_changed.connect(hud.show_prompt)
+	player.drop_handler = _on_player_drop
+	player.carried_changed.connect(func(_item: Grabbable) -> void: _refresh_carry_prompt())
 	hud.refresh(_game_state(), farm_arena)
 	var money_hud := get_node_or_null("/root/MoneyHud")
 	if money_hud:
@@ -70,6 +80,46 @@ func _ready() -> void:
 	_autosave()
 	if arrived_at_coop:
 		open_coop.call_deferred()  # "Voltar ao galinheiro" na luta já abre a tela do galinheiro.
+
+
+func _process(_delta: float) -> void:
+	if player.carrying:
+		_refresh_carry_prompt()
+
+
+# --- Pegar e soltar (Fase 2) -------------------------------------------------
+
+func is_near_coop_drop(pos: Vector3) -> bool:
+	return Vector2(pos.x - COOP_DROP_POINT.x, pos.z - COOP_DROP_POINT.z).length() <= COOP_DROP_RADIUS
+
+
+func _refresh_carry_prompt() -> void:
+	var text := ""
+	if player.carrying:
+		if player.carrying == feed_sack and is_near_coop_drop(player.global_position):
+			text = "E: Guardar no galinheiro (+%d Ração de Milho)" % FEED_SACK_AMOUNT
+		else:
+			text = "E: Soltar %s" % player.carrying.display_name
+	if text != hud.carry_text:
+		hud.carry_text = text
+		hud.show_prompt(player._target)
+
+
+## Soltar o saco perto do galinheiro guarda as rações no Bolso; longe, ele só cai no chão.
+func _on_player_drop(item: Grabbable) -> bool:
+	if item != feed_sack or not is_near_coop_drop(player.global_position):
+		return false
+	var gs := _game_state()
+	if gs == null or not gs.add_item(FEED_SACK_ITEM, FEED_SACK_AMOUNT):
+		hud.toast("Bolso cheio: não dá para guardar a ração.")
+		return false
+	gs.feed_sack_stored = true
+	item.queue_free()
+	feed_sack = null
+	hud.toast("Ração guardada: +%d Ração de Milho" % FEED_SACK_AMOUNT)
+	hud.refresh(gs, farm_arena)
+	_autosave()
+	return true
 
 
 func _game_state() -> Node:
@@ -479,6 +529,20 @@ func _build_yard() -> void:
 	for t in [Vector3(-9, 0, 30), Vector3(9, 0, 30), Vector3(9.3, 0, 19)]:
 		_tree(t)
 	_show_yard_roosters()
+	_place_feed_sack()
+
+
+## Saco de ração solto no quintal, para pegar e levar ao galinheiro (1 vez por jogo).
+func _place_feed_sack() -> void:
+	var gs := _game_state()
+	if gs and gs.feed_sack_stored:
+		return
+	feed_sack = Grabbable.new()
+	feed_sack.name = "FeedSack"
+	feed_sack.display_name = "Saco de Ração"
+	feed_sack.position = Vector3(3.5, 0, 23.0)
+	feed_sack.rotation.y = 0.4
+	add_child(feed_sack)
 
 
 ## Coloca os galos do jogador soltos no quintal (só visual).
