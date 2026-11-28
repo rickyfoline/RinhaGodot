@@ -1,6 +1,0 @@
-[gd_resource type="Resource" script_class="PlayerMoveSettings" format=3]
-
-[ext_resource type="Script" path="res://scripts/characters/player_move_settings.gd" id="1_move"]
-
-[resource]
-script = ExtResource("1_move")

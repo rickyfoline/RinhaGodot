@@ -12,6 +12,7 @@ signal ability_chosen(index: int)
 ## Botões da tela de resultado.
 signal next_match_pressed
 signal back_to_coop_pressed
+signal go_to_world_pressed
 ## Janela de aposta (Fase 5).
 signal bet_confirmed(amount: int)
 signal bet_cancelled
@@ -316,7 +317,8 @@ var result_panel: PanelContainer
 
 ## Painel final: tipo de vitória/derrota, placar, aposta e os dois botões.
 func show_result_screen(match_result: BattleManager.MatchResult, player_wins: int, enemy_wins: int,
-		bet: int, payout: int, reputation_change := 0) -> void:
+		bet: int, payout: int, reputation_change := 0, extra := "", in_arena := false,
+		arena_completed := false) -> void:
 	var won := match_result <= BattleManager.MatchResult.WIN_POINTS
 	var color := Color(1.0, 0.85, 0.2) if won else Color(0.95, 0.4, 0.35)
 	ability_button.hide()
@@ -355,6 +357,8 @@ func show_result_screen(match_result: BattleManager.MatchResult, player_wins: in
 		detail.text += "\nSem aposta nesta luta."
 	if reputation_change != 0:
 		detail.text += "\nReputação %+d" % reputation_change
+	if extra != "":
+		detail.text += "\n" + extra
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_style_label(detail, 24)
 	box.add_child(detail)
@@ -362,7 +366,13 @@ func show_result_screen(match_result: BattleManager.MatchResult, player_wins: in
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)
 	box.add_child(buttons)
-	for entry in [["Próxima luta", next_match_pressed], ["Voltar ao galinheiro", back_to_coop_pressed]]:
+	var entries := [["Próxima luta", next_match_pressed], ["Voltar ao galinheiro", back_to_coop_pressed]]
+	if in_arena:
+		if arena_completed:
+			entries = [["Voltar ao mundo", go_to_world_pressed], ["Voltar ao galinheiro", back_to_coop_pressed]]
+		else:
+			entries.insert(1, ["Ir ao mundo", go_to_world_pressed])
+	for entry in entries:
 		var button := Button.new()
 		button.name = String(entry[0]).validate_node_name()
 		button.text = entry[0]
@@ -515,3 +525,24 @@ func _bind_fatigue(rooster: Rooster, bar: ProgressBar) -> void:
 	rooster.fatigue_changed.connect(func(current: float, maximum: float) -> void:
 		bar.value = current
 		fill.bg_color = FATIGUE_HIGH_COLOR if current >= maximum * 0.8 else FATIGUE_COLOR)
+
+
+## Texto pequeno abaixo do tempo: "Arena da Fazenda • Luta 2/3".
+var fight_info_label: Label
+
+
+func set_fight_info(text: String) -> void:
+	if fight_info_label == null:
+		fight_info_label = Label.new()
+		fight_info_label.name = "FightInfo"
+		_style_label(fight_info_label, 20)
+		fight_info_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+		fight_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(fight_info_label)
+		fight_info_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		fight_info_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		fight_info_label.offset_left = -300
+		fight_info_label.offset_right = 300
+		fight_info_label.offset_top = 118
+		fight_info_label.offset_bottom = 146
+	fight_info_label.text = text

@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/characters/character_look.gd" id="2_lookcls"]
 [ext_resource type="Resource" path="res://data/characters/looks/heir_look.tres" id="3_heir"]
 [ext_resource type="Resource" path="res://data/characters/looks/nobody_look.tres" id="4_nobody"]
-[ext_resource type="PackedScene" path="res://scenes/characters/player_character.tscn" id="5_player"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="5_player"]
 
 [sub_resource type="Environment" id="Environment_sky"]
 background_mode = 1
@@ -22,10 +22,10 @@ albedo_color = Color(0.72156864, 0.5254902, 0.32156864, 1)
 
 [sub_resource type="BoxMesh" id="Mesh_ground"]
 material = SubResource("Mat_ground")
-size = Vector3(20, 1, 20)
+size = Vector3(40, 1, 40)
 
 [sub_resource type="BoxShape3D" id="Shape_ground"]
-size = Vector3(20, 1, 20)
+size = Vector3(40, 1, 40)
 
 [sub_resource type="BoxMesh" id="Mesh_box0"]
 material = SubResource("Mat_box")
@@ -112,16 +112,12 @@ mesh = SubResource("Mesh_box3")
 [node name="Shape" type="CollisionShape3D" parent="Crate4"]
 shape = SubResource("Shape_box3")
 
-[node name="PlayerCharacter" parent="." instance=ExtResource("5_player")]
-
-[node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.8, 0.6, 0, -0.6, 0.8, 0, 4.2, 6)
-fov = 45.0
+[node name="Player" parent="." instance=ExtResource("5_player")]
 
 [node name="Hint" type="Label" parent="."]
 offset_left = 16.0
 offset_top = 16.0
-offset_right = 600.0
+offset_right = 900.0
 offset_bottom = 60.0
 theme_override_colors/font_color = Color(0.2, 0.13, 0.08, 1)
-text = "WASD andar  •  Shift correr  •  Espaço pular  •  1 Herdeiro  •  2 Zé Ninguém"
+text = "WASD andar  •  Shift correr  •  Espaço pular  •  botão direito + mouse gira a câmera  •  1 Herdeiro  •  2 Zé Ninguém"

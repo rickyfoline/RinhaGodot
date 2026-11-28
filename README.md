@@ -8,7 +8,7 @@ RPG de criação e rinha de galos voxel, feito em **Godot 4.7** com GDScript.
 ## Como abrir
 
 1. Abra o Godot 4.7 → **Import** → escolha o `project.godot` desta pasta.
-2. Aperte **F5** para rodar.
+2. Aperte **F5** para rodar. O jogo abre no mundo (HUB), no seu quintal.
 
 ## Pastas
 
@@ -29,7 +29,9 @@ RPG de criação e rinha de galos voxel, feito em **Godot 4.7** com GDScript.
 | Andar | W A S D / setas |
 | Correr | Shift |
 | Pular | Espaço |
-| Pegar / soltar | E |
+| Pegar / soltar / interagir | E |
+| Girar a câmera (mundo) | segurar botão direito do mouse |
+| Zoom (mundo) | roda do mouse |
 | Confirmar | Enter / clique |
 | Voltar | Backspace |
 | Pausar | Esc / P |
@@ -88,12 +90,25 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - Tudo ajustável em `data/combat/match_rules.tres` (grupos Fadiga, Regeneração de vida e Mana).
 - Teste: `godot --headless --path . --script res://tests/test_fatigue.gd` deve imprimir `FADIGA_OK`.
 
-## Personagem jogável (Fase 2, parte 1) e animação sem rig
+## Mundo (HUB) — Fases 2 e 7
 
-- `scenes/characters/player_character.tscn` (`PlayerCharacter`, um `CharacterBody3D`): anda (WASD/setas, em relação à câmera), corre (Shift) e pula (Espaço). Filhos: `CollisionShape3D` (cápsula), `Model` (o `VoxelCharacter`) e `Animator`.
-- `scripts/characters/character_animator.gd` (`CharacterAnimator`): animação procedural, sem esqueleto, no mesmo estilo dos galos. O corpo inteiro dá um pulinho a cada passo, achata no chão e estica no alto, inclina para a frente correndo, ginga de lado e inclina para dentro das curvas. Pernas e braços balançam girando nas articulações (`get_part()`), a cabeça acena. No pulo estica, abre os braços e dobra as pernas; no pouso achata com um quique. Parado, faz pulinhos leves e entorta a cabeça.
-- Números da animação: `data/characters/anim/player_anim.tres` (`CharacterAnimSettings`: altura e ritmo dos pulinhos, balanço das pernas, inclinação, achatamento, pulo e pouso).
-- Números do movimento: `data/characters/player_move.tres` (`PlayerMoveSettings`: velocidades, aceleração, pulo, gravidade, giro).
-- Pátio de teste: abra `scenes/characters/character_playground.tscn` e aperte **F6**. Tem caixotes para pular em cima; 1 = Herdeiro, 2 = Zé Ninguém. A câmera de lá é provisória (a de 3ª pessoa com `SpringArm3D` ainda é tarefa da Fase 2).
-- Para usar em outra cena: instancie `player_character.tscn` e preencha o campo `Camera` (ou deixe vazio para usar a câmera ativa).
+- Cena principal: `scenes/world/hub.tscn`. O mundo é montado por código em cubos (`scripts/world/hub.gd`), com 4 zonas ligadas por estradas de terra:
+  - **Seu Quintal** (sul): casa, **Galinheiro** e o canto de **Cruzamentos** (genética, em breve).
+  - **Bairro** (oeste): 4 casinhas com vizinhos (Dona Cida, Seu Tonho, Juvenal, Nhá Rosa). Conversar e roubar galos chegam depois.
+  - **Comércio** (leste): Loja Agro, Buteco do Zé e Banca (lojas na Fase 6).
+  - **Fazenda** (norte): celeiro e a **Arena da Fazenda**.
+- Chegue perto de algo e aperte **E**. O que ainda não existe mostra "em breve".
+- **Arena da Fazenda** (`data/world/farm_arena.tres`): 3 lutas em sequência (Zé do Brejo → Tião Espora → Coronel Bento). Perdeu, repete a mesma luta. Vencer a 3ª dá bônus de R$30 e reputação +5. "Ir ao mundo" guarda em qual luta você está; entrar no **Galinheiro** zera a arena.
+- **Galinheiro** (provisório até a Fase 8): os galos descansam e perdem todo o cansaço; o desgaste fica.
+- **Jogo novo**: sem save, você começa como Herdeiro com R$50 e o galo Caipira "Carijó" (a escolha de personagem vem na Fase 1).
+- HUD do mundo (`scripts/ui/hub_hud.gd`): painel do galo (fadiga, cansaço, desgaste), progresso da arena, texto "E: ..." e avisos.
+- Jogador: `scenes/player/player.tscn` (`scripts/player/player.gd`). As cenas do mundo são geradas por `tools/build_world_scenes.gd`.
+- Teste: `godot --headless --path . --script res://tests/test_hub.gd` deve imprimir `HUB_OK`.
+
+## Animação do personagem sem rig
+
+- `scripts/characters/character_animator.gd` (`CharacterAnimator`): animação procedural, sem esqueleto, no mesmo estilo dos galos. É o nó `Animator` dentro de `scenes/player/player.tscn`. O corpo dá um pulinho a cada passo, achata no chão e estica no alto, inclina para a frente correndo, ginga de lado e inclina para dentro das curvas. Pernas e braços balançam girando nas articulações (`get_part()`), a cabeça acena. No pulo estica, abre os braços e dobra as pernas; no pouso achata com um quique. Parado, faz pulinhos leves e entorta a cabeça.
+- Números da animação: `data/characters/anim/player_anim.tres` (`CharacterAnimSettings`). Edite no Inspector.
+- Pátio de teste: abra `scenes/characters/character_playground.tscn` e aperte **F6** (caixotes para pular; 1 = Herdeiro, 2 = Zé Ninguém; botão direito + mouse gira a câmera).
+- Para animar outro VoxelCharacter: adicione um nó `Node` com o script `character_animator.gd`, aponte `Character` para o modelo e `Body` para o `CharacterBody3D` que anda.
 - Teste: `godot --headless --path . --script res://tests/test_character_motion.gd` deve imprimir `CHARACTER_MOTION_OK`.

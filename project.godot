@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Rinha de Galo"
 config/description="RPG de criação e rinha de galos voxel (MVP)."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/world/hub.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]

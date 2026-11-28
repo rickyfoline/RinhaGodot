@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RegionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/arena_data.gd" id="1_h00yp"]
+[ext_resource type="Resource" path="res://data/world/farm_arena.tres" id="2_hv4ff"]
+[ext_resource type="Script" path="res://scripts/world/region_data.gd" id="3_kmqwk"]
+
+[resource]
+script = ExtResource("3_kmqwk")
+id = &"interior"
+display_name = "Interior"
+arenas = Array[ExtResource("1_h00yp")]([ExtResource("2_hv4ff")])

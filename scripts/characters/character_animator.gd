@@ -16,7 +16,7 @@ extends Node
 ## Os números da animação (data/characters/anim/*.tres).
 @export var settings: CharacterAnimSettings
 
-## Velocidades de referência (m/s). O PlayerCharacter preenche com as dele, para a
+## Velocidades de referência (m/s). O Player preenche com as dele, para a
 ## animação saber o que é "andando" e o que é "correndo".
 var walk_speed := 2.2
 var run_speed := 4.6
@@ -42,7 +42,7 @@ func _ready() -> void:
 		settings = CharacterAnimSettings.new()
 	_phase = randf() * TAU  # dois personagens lado a lado não pulam juntos
 	if body:
-		_last_yaw = body.global_rotation.y
+		_last_yaw = _facing_yaw()
 
 
 func _process(delta: float) -> void:
@@ -100,7 +100,8 @@ func _apply_body(hop: float, swing: float, ground: float, moving: float, k: floa
 	_lean = lerpf(_lean, _blend(0.0, s.walk_lean, s.run_lean), k)
 	var sway := swing * _blend(0.0, s.walk_sway, s.run_sway) * ground
 	sway += sin(_time * 1.3) * 1.5 * (1.0 - moving)  # balancinho parado
-	character.rotation = Vector3(deg_to_rad(_lean), 0.0, deg_to_rad(sway) + _bank)
+	# rotation.y fica com quem controla o personagem (ele gira o modelo para onde anda).
+	character.rotation = Vector3(deg_to_rad(_lean), character.rotation.y, deg_to_rad(sway) + _bank)
 
 
 # --- Partes (giram na articulação) -------------------------------------------
@@ -165,7 +166,7 @@ func play_land(strength: float = 1.0) -> void:
 
 func _update_bank(delta: float) -> void:
 	# Inclina para dentro da curva, proporcional à velocidade de giro.
-	var yaw := body.global_rotation.y
+	var yaw := _facing_yaw()
 	var yaw_rate := angle_difference(_last_yaw, yaw) / maxf(delta, 0.0001)
 	_last_yaw = yaw
 	var limit := deg_to_rad(settings.max_bank)
@@ -174,6 +175,11 @@ func _update_bank(delta: float) -> void:
 
 
 # --- Ajudantes ----------------------------------------------------------------
+
+## Para onde o personagem olha: giro do corpo + giro do modelo (o Player gira só o modelo).
+func _facing_yaw() -> float:
+	return body.global_rotation.y + character.rotation.y
+
 
 ## Converte a velocidade em "marcha": 0 parado, 1 andando, 2 correndo.
 func _speed_to_gait(speed: float) -> float:

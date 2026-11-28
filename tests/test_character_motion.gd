@@ -1,9 +1,9 @@
 extends SceneTree
-## Teste headless do personagem jogável e da animação procedural (sem rig).
+## Teste headless do jogador (scenes/player/player.tscn) e da animação procedural (sem rig).
 ## Rodar: godot --headless --path . --script res://tests/test_character_motion.gd
 ## Deve imprimir CHARACTER_MOTION_OK.
 
-var _player: PlayerCharacter
+var _player: Player
 var _frames := 0
 var _ok := true
 var _max_lean := 0.0
@@ -25,18 +25,14 @@ func _initialize() -> void:
 	ground.add_child(shape)
 	ground.position.y = -0.5
 	root.add_child(ground)
-	var camera := Camera3D.new()
-	root.add_child(camera)
-	camera.look_at_from_position(Vector3(0, 4, 6), Vector3.ZERO)
-	_player = load("res://scenes/characters/player_character.tscn").instantiate()
-	_player.camera = camera
+	_player = load("res://scenes/player/player.tscn").instantiate()
 	root.add_child(_player)
 	_player.position = Vector3(0, 0.05, 0)
 
 
 func _physics_process(_delta: float) -> bool:
 	_frames += 1
-	var model := _player.model
+	var model := _player.body
 	match _frames:
 		30:
 			_start_pos = _player.global_position
@@ -68,7 +64,7 @@ func _physics_process(_delta: float) -> bool:
 			Input.action_release("run")
 		200:
 			# Trocar o look recria as partes; a animação tem de continuar.
-			_player.look = load("res://data/characters/looks/nobody_look.tres")
+			_player.body.look = load("res://data/characters/looks/nobody_look.tres")
 		215:
 			var leg := model.get_part("LegL")
 			if leg == null:

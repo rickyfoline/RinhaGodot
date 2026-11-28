@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="1_p47bc"]
+[ext_resource type="Script" path="res://scripts/characters/character_look.gd" id="2_75vfm"]
+[ext_resource type="Resource" path="res://data/characters/looks/heir_look.tres" id="3_0owmy"]
+[ext_resource type="Resource" path="res://data/characters/looks/nobody_look.tres" id="4_qek5x"]
+[ext_resource type="Script" path="res://scripts/characters/voxel_character.gd" id="5_5gtgg"]
+[ext_resource type="Script" path="res://scripts/characters/character_animator.gd" id="6_anim"]
+[ext_resource type="Resource" path="res://data/characters/anim/player_anim.tres" id="7_animset"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_h17s1"]
+radius = 0.32
+height = 1.7
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_je7p5"]
+radius = 0.25
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_fm80t"]
+radius = 0.6
+
+[node name="Player" type="CharacterBody3D" unique_id=745553508]
+script = ExtResource("1_p47bc")
+looks = Array[ExtResource("2_75vfm")]([ExtResource("3_0owmy"), ExtResource("3_0owmy"), ExtResource("4_qek5x")])
+
+[node name="Collision" type="CollisionShape3D" parent="." unique_id=675445374]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("CapsuleShape3D_h17s1")
+
+[node name="Body" type="Node3D" parent="." unique_id=553761210]
+script = ExtResource("5_5gtgg")
+
+[node name="Animator" type="Node" parent="." node_paths=PackedStringArray("character", "body")]
+script = ExtResource("6_anim")
+character = NodePath("../Body")
+body = NodePath("..")
+settings = ExtResource("7_animset")
+
+[node name="CameraYaw" type="Node3D" parent="." unique_id=1800469881]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+
+[node name="CameraPitch" type="Node3D" parent="CameraYaw" unique_id=692208270]
+transform = Transform3D(1, 0, 0, 0, 0.88294756, 0.46947157, 0, -0.46947157, 0.88294756, 0, 0, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraYaw/CameraPitch" unique_id=1534417026]
+shape = SubResource("SphereShape3D_je7p5")
+spring_length = 6.0
+margin = 0.2
+
+[node name="Camera3D" type="Camera3D" parent="CameraYaw/CameraPitch/SpringArm3D" unique_id=956637277]
+fov = 60.0
+
+[node name="InteractArea" type="Area3D" parent="." unique_id=2093989184]
+monitorable = false
+
+[node name="@CollisionShape3D@2" type="CollisionShape3D" parent="InteractArea" unique_id=733190992]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("SphereShape3D_fm80t")
