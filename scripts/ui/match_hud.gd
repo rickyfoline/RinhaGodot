@@ -318,7 +318,7 @@ var result_panel: PanelContainer
 ## Painel final: tipo de vitória/derrota, placar, aposta e os dois botões.
 func show_result_screen(match_result: BattleManager.MatchResult, player_wins: int, enemy_wins: int,
 		bet: int, payout: int, reputation_change := 0, extra := "", in_arena := false,
-		arena_completed := false) -> void:
+		arena_completed := false, can_fight_again := true) -> void:
 	var won := match_result <= BattleManager.MatchResult.WIN_POINTS
 	var color := Color(1.0, 0.85, 0.2) if won else Color(0.95, 0.4, 0.35)
 	ability_button.hide()
@@ -359,6 +359,8 @@ func show_result_screen(match_result: BattleManager.MatchResult, player_wins: in
 		detail.text += "\nReputação %+d" % reputation_change
 	if extra != "":
 		detail.text += "\n" + extra
+	if not can_fight_again:
+		detail.text += "\nSeu galo está esgotado: descanse no galinheiro."
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_style_label(detail, 24)
 	box.add_child(detail)
@@ -372,6 +374,63 @@ func show_result_screen(match_result: BattleManager.MatchResult, player_wins: in
 			entries = [["Voltar ao mundo", go_to_world_pressed], ["Voltar ao galinheiro", back_to_coop_pressed]]
 		else:
 			entries.insert(1, ["Ir ao mundo", go_to_world_pressed])
+	if not can_fight_again:
+		entries = entries.filter(func(e: Array) -> bool: return e[1] != next_match_pressed)
+	_add_buttons(buttons, entries)
+	_pop_in(result_panel)
+
+
+## Tela quando o galo chega com a fadiga no máximo: não dá para lutar, só sair.
+func show_exhausted_screen(rooster_name: String, retired: bool, in_arena: bool) -> void:
+	ability_button.hide()
+	hint_label.hide()
+	result_label.hide()
+	hide_bet_modal()
+	if result_panel:
+		result_panel.queue_free()
+	var color := Color(0.95, 0.45, 0.4)
+	result_panel = PanelContainer.new()
+	result_panel.name = "ExhaustedPanel"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.08, 0.05, 0.9)
+	style.set_corner_radius_all(18)
+	style.set_content_margin_all(32)
+	style.border_color = color
+	style.set_border_width_all(4)
+	result_panel.add_theme_stylebox_override("panel", style)
+	result_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	result_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	result_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(result_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	result_panel.add_child(box)
+	var title := Label.new()
+	title.text = "GALO ESGOTADO"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_label(title, 52)
+	title.add_theme_color_override("font_color", color)
+	box.add_child(title)
+	var detail := Label.new()
+	if retired:
+		detail.text = "%s chegou ao desgaste máximo e não luta mais.\nO desgaste é permanente: vai ser preciso outro galo." % rooster_name
+	else:
+		detail.text = "%s está com a fadiga no máximo e não pode lutar.\nDescanse e alimente ele no galinheiro." % rooster_name
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_label(detail, 24)
+	box.add_child(detail)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 24)
+	box.add_child(buttons)
+	var entries := [["Voltar ao galinheiro", back_to_coop_pressed]]
+	if in_arena:
+		entries.append(["Ir ao mundo", go_to_world_pressed])
+	_add_buttons(buttons, entries)
+	_pop_in(result_panel)
+
+
+func _add_buttons(buttons: HBoxContainer, entries: Array) -> void:
 	for entry in entries:
 		var button := Button.new()
 		button.name = String(entry[0]).validate_node_name()
@@ -381,9 +440,12 @@ func show_result_screen(match_result: BattleManager.MatchResult, player_wins: in
 		var sig: Signal = entry[1]
 		button.pressed.connect(func() -> void: sig.emit())
 		buttons.add_child(button)
-	result_panel.pivot_offset = result_panel.size / 2.0
-	result_panel.scale = Vector2.ONE * 0.6
-	create_tween().tween_property(result_panel, "scale", Vector2.ONE, 0.25) \
+
+
+func _pop_in(panel: Control) -> void:
+	panel.pivot_offset = panel.size / 2.0
+	panel.scale = Vector2.ONE * 0.6
+	create_tween().tween_property(panel, "scale", Vector2.ONE, 0.25) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
