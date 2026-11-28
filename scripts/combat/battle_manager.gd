@@ -124,6 +124,8 @@ func _ready() -> void:
 	enemy_ability = opponent.ability
 	enemy_ai = EnemyAi.new(opponent.ai_level)
 	player_rooster.setup(player_data)
+	# Fome: galo com o papo vazio bate mais fraco e mais devagar.
+	player_rooster.status.base_stats = player_data.fight_stats(rules.hunger_max_penalty)
 	enemy_rooster.setup(opponent.build_rooster_data())
 	for rooster: Rooster in [player_rooster, enemy_rooster]:
 		rooster.max_fatigue = rules.max_fatigue
@@ -137,8 +139,14 @@ func _ready() -> void:
 		_start_transforms[rooster] = rooster.global_transform
 		rooster.fighting = false
 	hud.setup(player_rooster, enemy_rooster)
+	var info := ""
 	if arena_data:
-		hud.set_fight_info("%s  •  Luta %d/%d" % [arena_data.display_name, fight_index + 1, arena_data.fight_count()])
+		info = "%s  •  Luta %d/%d" % [arena_data.display_name, fight_index + 1, arena_data.fight_count()]
+	var perf := player_data.performance(rules.hunger_max_penalty)
+	if perf < 0.995:
+		info += ("  •  " if info != "" else "") + "Com fome: desempenho %d%%" % roundi(perf * 100.0)
+	if info != "":
+		hud.set_fight_info(info)
 	hud.go_to_world_pressed.connect(_on_go_to_world)
 	hud.ability_pressed.connect(func() -> void: try_activate_ability(player_rooster))
 	hud.ability_chosen.connect(_on_ability_chosen)
@@ -488,6 +496,7 @@ func _finish_match(winner: Rooster, forced_result := -1) -> void:
 		result = match_result_for(winner == player_rooster, _last_round_reason == RoundEndReason.KNOCKOUT)
 	# Fadiga: o que subiu na luta vira cansaço, mais o desgaste fixo da carreira.
 	player_data.apply_match_fatigue(player_rooster.current_fatigue, rules.wear_per_match)
+	player_data.satiety = maxf(player_data.satiety - rules.satiety_per_match, 0.0)
 	var game_state := _game_state()
 	var bet: int = game_state.current_bet if game_state else 0
 	last_winnings = economy.winnings(bet, result)

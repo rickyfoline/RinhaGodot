@@ -99,8 +99,18 @@ godot --headless --path . --script res://tests/test_phase0.gd
   - **Fazenda** (norte): celeiro e a **Arena da Fazenda**.
 - Chegue perto de algo e aperte **E**. O que ainda não existe mostra "em breve".
 - **Arena da Fazenda** (`data/world/farm_arena.tres`): 3 lutas em sequência (Zé do Brejo → Tião Espora → Coronel Bento). Perdeu, repete a mesma luta. Vencer a 3ª dá bônus de R$30 e reputação +5. "Ir ao mundo" guarda em qual luta você está; entrar no **Galinheiro** zera a arena.
-- **Galinheiro** (provisório até a Fase 8): os galos descansam e perdem todo o cansaço; o desgaste fica.
-- **Jogo novo**: sem save, você começa como Herdeiro com R$50 e o galo Caipira "Carijó" (a escolha de personagem vem na Fase 1).
+- **Jogo novo**: sem save, você começa como Herdeiro com R$50, o galo Caipira "Carijó" e 3 Rações de Milho (a escolha de personagem vem na Fase 1).
 - HUD do mundo (`scripts/ui/hub_hud.gd`): painel do galo (fadiga, cansaço, desgaste), progresso da arena, texto "E: ..." e avisos.
 - Jogador: `scenes/player/player.tscn` (`scripts/player/player.gd`). As cenas do mundo são geradas por `tools/build_world_scenes.gd`.
 - Teste: `godot --headless --path . --script res://tests/test_hub.gd` deve imprimir `HUB_OK`.
+
+## Fase 8 — Galinheiro
+
+- Aperte **E** no galinheiro do quintal: abre a tela do **slot 1** (o galo que luta). Entrar no galinheiro zera o progresso da arena.
+- Barras de **Saciedade**, **Cansaço** e **Desgaste**, mais a fadiga total e o desempenho na luta.
+- **Alimentar** gasta 1 Ração de Milho do Bolso (+35 de saciedade, até 100).
+- **Descansar** tira até 40 de cansaço (metade disso com o papo vazio) e gasta 10 de saciedade. O desgaste nunca volta.
+- **Fome na luta**: Força e Velocidade de Ataque caem até 70% com o papo vazio (a HUD da luta avisa "Com fome"). Cada luta gasta 25 de saciedade.
+- Números: `data/coop/coop_rules.tres` (descanso, ração inicial), `data/items/feed_corn.tres` (ração) e o grupo Saciedade de `data/combat/match_rules.tres`.
+- Bolso: `GameState.add_item / remove_item / item_count` (cada tipo de item ocupa 1 dos 6 espaços).
+- Teste: `godot --headless --path . --script res://tests/test_coop.gd` deve imprimir `GALINHEIRO_OK`.

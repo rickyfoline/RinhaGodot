@@ -49,6 +49,37 @@ func apply_match_fatigue(fatigue_at_end: float, wear_gain: float) -> void:
 	tiredness = minf(tiredness, 100.0 - wear)
 
 
+## Desempenho pela fome: 1.0 com o papo cheio, caindo até (1 - max_penalty) com o papo vazio.
+func performance(max_penalty: float) -> float:
+	return 1.0 - clampf(max_penalty, 0.0, 1.0) * (1.0 - satiety / 100.0)
+
+
+## Atributos para a luta: a fome reduz Força e Velocidade de Ataque.
+func fight_stats(max_penalty: float) -> RoosterStats:
+	var result := stats.duplicate() as RoosterStats
+	var factor := performance(max_penalty)
+	result.strength *= factor
+	result.attack_speed *= factor
+	return result
+
+
+## Come: soma saciedade (até 100). Retorna quanto subiu de verdade.
+func feed(amount: float) -> float:
+	var before := satiety
+	satiety = clampf(satiety + amount, 0.0, 100.0)
+	return satiety - before
+
+
+## Descansa no galinheiro: tira cansaço (mais se estiver bem alimentado) e gasta saciedade.
+## O desgaste não muda. Retorna quanto cansaço saiu.
+func rest(base_recovery: float, satiety_cost: float) -> float:
+	var before := tiredness
+	var recovery := base_recovery * (0.5 + 0.5 * satiety / 100.0)
+	tiredness = maxf(tiredness - recovery, 0.0)
+	satiety = maxf(satiety - satiety_cost, 0.0)
+	return before - tiredness
+
+
 ## Mana com que o galo começa a luta (estrelas × 10).
 func starting_mana() -> float:
 	return minf(stars * MANA_PER_STAR, stats.max_mana)

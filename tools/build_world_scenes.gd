@@ -4,8 +4,11 @@ extends SceneTree
 
 
 func _init() -> void:
+	_build_items()
 	_build_world_data()
-	_build_player()
+	# O jogador só é gerado se ainda não existir (ele já foi editado à mão depois).
+	if not FileAccess.file_exists("res://scenes/player/player.tscn"):
+		_build_player()
 	_build_hub()
 	print("WORLD_SCENES_OK")
 	quit()
@@ -16,6 +19,22 @@ func _own(node: Node, root: Node) -> void:
 		node.owner = root
 	for child in node.get_children():
 		_own(child, root)
+
+
+func _build_items() -> void:
+	var feed := ItemData.new()
+	feed.id = &"feed_corn"
+	feed.display_name = "Ração de Milho"
+	feed.description = "Ração simples. Enche o papo do galo (+35 de saciedade)."
+	feed.price = 5
+	feed.kind = ItemData.Kind.FEED
+	var shops: Array[StringName] = [&"farm_store"]
+	feed.shops = shops
+	feed.satiety_gain = 35.0
+	ResourceSaver.save(feed, "res://data/items/feed_corn.tres")
+	var coop := CoopRules.new()
+	coop.feed_item = load("res://data/items/feed_corn.tres")
+	ResourceSaver.save(coop, "res://data/coop/coop_rules.tres")
 
 
 func _build_world_data() -> void:
@@ -98,6 +117,8 @@ func _build_hub() -> void:
 	hub.farm_arena = load("res://data/world/farm_arena.tres")
 	hub.starter_species = load("res://data/species/caipira.tres")
 	hub.neighbor_look = load("res://data/characters/looks/nobody_look.tres")
+	hub.coop_rules = load("res://data/coop/coop_rules.tres")
+	hub.match_rules = load("res://data/combat/match_rules.tres")
 	var env_node := WorldEnvironment.new()
 	env_node.name = "WorldEnvironment"
 	var env := Environment.new()

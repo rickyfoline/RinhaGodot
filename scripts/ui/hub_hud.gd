@@ -103,8 +103,8 @@ func refresh(game_state: Node, arena: ArenaData) -> void:
 		var r: RoosterData = game_state.owned_roosters[0]
 		var name := r.nickname if r.nickname != "" else (r.species.display_name if r.species else "Galo")
 		var state := "pronto para lutar" if r.can_fight() else "EXAUSTO"
-		_rooster_label.text = "%s %s\nFadiga %d/100 (cansaço %d • desgaste %d) — %s" % [
-			name, "★".repeat(r.stars) if r.stars > 0 else "☆", roundi(r.fatigue()), roundi(r.tiredness), roundi(r.wear), state]
+		_rooster_label.text = "%s %s — %s\nSaciedade %d • Fadiga %d/100 (cansaço %d • desgaste %d)" % [
+			name, "★".repeat(r.stars) if r.stars > 0 else "☆", state, roundi(r.satiety), roundi(r.fatigue()), roundi(r.tiredness), roundi(r.wear)]
 	if arena == null:
 		_arena_label.text = ""
 		return
