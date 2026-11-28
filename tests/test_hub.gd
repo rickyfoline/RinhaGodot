@@ -81,15 +81,19 @@ func _init() -> void:
 			break
 	_check(hub.hud.toast_text().contains("em breve"), "Buteco mostra 'em breve'")
 
-	# Galinheiro: descansa os galos e zera a arena.
-	gs.owned_roosters[0].tiredness = 40.0
-	gs.owned_roosters[0].wear = 8.0
+	# Galinheiro: zera a arena e abre a tela do slot (o jogador fica parado).
 	for item in hub.interactables:
 		if item.action == &"coop":
 			item.interact(player)
 			break
+	await _frames(3)
 	_check(ArenaRun.next_fight(arena) == 0, "galinheiro zera a arena")
-	_check(gs.owned_roosters[0].tiredness == 0.0 and gs.owned_roosters[0].wear == 8.0, "galinheiro tira o cansaço e mantém o desgaste")
+	_check(hub.coop_screen != null and not player.is_physics_processing(), "galinheiro abre a tela e trava o jogador")
+	_check(gs.item_count(&"feed_corn") == 3, "jogo novo tem 3 Rações de Milho")
+	if hub.coop_screen:
+		hub.coop_screen.close()
+	await _frames(3)
+	_check(hub.coop_screen == null and player.is_physics_processing(), "fechar a tela solta o jogador")
 
 	# Galo exausto não entra.
 	gs.owned_roosters[0].wear = 100.0

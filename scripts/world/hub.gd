@@ -23,6 +23,10 @@ const ARENA_SCENE := "res://scenes/combat/match_arena.tscn"
 @export var starter_money: int = 50
 ## Visual dos vizinhos (base; as cores variam por vizinho).
 @export var neighbor_look: CharacterLook
+## Números do galinheiro (ração, descanso).
+@export var coop_rules: CoopRules
+## Regras da luta (para mostrar o efeito da fome no galinheiro).
+@export var match_rules: MatchRules
 @export var world_seed: int = 11
 ## false nos testes: não lê nem grava o save do jogador.
 @export var use_save: bool = true
@@ -35,6 +39,8 @@ const SPAWNS := {
 }
 
 var interactables: Array[Interactable] = []
+## Tela do galinheiro aberta (null = fechada).
+var coop_screen: CoopScreen
 
 var _rng := RandomNumberGenerator.new()
 var _xforms: Array[Transform3D] = []
@@ -73,6 +79,8 @@ func _ensure_game_started() -> void:
 	gs.money = starter_money
 	if starter_species:
 		gs.owned_roosters.append(RoosterData.create(starter_species, "Carijó"))
+	if coop_rules and coop_rules.feed_item:
+		gs.add_item(coop_rules.feed_item.id, coop_rules.starting_feed)
 
 
 func _place_player() -> void:
@@ -92,24 +100,43 @@ func _on_used(item: Interactable) -> void:
 		&"arena":
 			_enter_arena()
 		&"coop":
-			_rest_roosters()
+			open_coop()
 			hud.refresh(_game_state(), farm_arena)
 		_:
 			hud.toast("%s: em breve!" % item.prompt)
 
 
-## Galinheiro (provisório até a Fase 8): zera o progresso da arena e os galos
-## descansam, perdendo todo o cansaço. O desgaste fica (é permanente).
-func _rest_roosters() -> void:
+## Galinheiro: voltar a ele zera o progresso da arena (regra do GDD) e abre a tela do slot.
+func open_coop() -> void:
+	if coop_screen:
+		return
 	ArenaRun.reset()
-	var gs := _game_state()
-	if gs:
-		for r: RoosterData in gs.owned_roosters:
-			r.tiredness = 0.0
+	coop_screen = CoopScreen.new()
+	coop_screen.rules = coop_rules
+	if match_rules:
+		coop_screen.hunger_max_penalty = match_rules.hunger_max_penalty
+	coop_screen.closed.connect(_on_coop_closed)
+	add_child(coop_screen)
+	_set_player_enabled(false)
+	hud.show_prompt(null)
+
+
+func _on_coop_closed() -> void:
+	coop_screen = null
+	_set_player_enabled(true)
+	hud.show_prompt(player._target)
+	hud.refresh(_game_state(), farm_arena)
 	var save := get_node_or_null("/root/SaveManager") if use_save else null
 	if save:
 		save.save_game()
-	hud.toast("Seus galos descansaram. A arena recomeça da Luta 1.")
+
+
+## Trava o jogador enquanto uma tela está aberta.
+func _set_player_enabled(enabled: bool) -> void:
+	player.set_physics_process(enabled)
+	player.set_process_unhandled_input(enabled)
+	if not enabled:
+		player.velocity = Vector3.ZERO
 
 
 func _enter_arena() -> void:

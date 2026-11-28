@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_jgw8o"]
+
+[resource]
+script = ExtResource("1_jgw8o")
+id = &"feed_corn"
+display_name = "Ração de Milho"
+description = "Ração simples. Enche o papo do galo (+35 de saciedade)."
+shops = Array[StringName]([&"farm_store"])
+satiety_gain = 35.0

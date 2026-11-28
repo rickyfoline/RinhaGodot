@@ -46,6 +46,12 @@ extends Resource
 ## Desgaste permanente somado depois de cada luta (nunca volta).
 @export var wear_per_match: float = 4.0
 
+@export_group("Saciedade")
+## Saciedade perdida a cada luta (vença ou perca).
+@export var satiety_per_match: float = 25.0
+## Quanto a fome tira no máximo de Força e Velocidade de Ataque (0,3 = papo vazio luta a 70%).
+@export_range(0.0, 0.9, 0.05) var hunger_max_penalty: float = 0.3
+
 @export_group("Regeneração de vida")
 ## Vida recuperada por segundo durante o round com fadiga 0.
 @export var regen_base: float = 3.0

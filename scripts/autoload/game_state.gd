@@ -46,6 +46,35 @@ func reset_new_game() -> void:
 	current_bet = 0
 
 
+## Quantidade de um item no Bolso.
+func item_count(id: StringName) -> int:
+	return int(inventory.get(String(id), 0))
+
+
+## Põe itens no Bolso. Cada tipo de item ocupa um espaço (limite: inventory_capacity).
+## Retorna false se não couber um tipo novo.
+func add_item(id: StringName, amount := 1) -> bool:
+	var key := String(id)
+	if amount <= 0:
+		return false
+	if not inventory.has(key) and inventory.size() >= inventory_capacity:
+		return false
+	inventory[key] = item_count(id) + amount
+	return true
+
+
+## Tira itens do Bolso. Retorna false se não há o bastante.
+func remove_item(id: StringName, amount := 1) -> bool:
+	var have := item_count(id)
+	if amount <= 0 or have < amount:
+		return false
+	if have == amount:
+		inventory.erase(String(id))
+	else:
+		inventory[String(id)] = have - amount
+	return true
+
+
 ## Aposta antes da luta: tira o valor do saldo. Retorna false se não há dinheiro.
 func place_bet(amount: int) -> bool:
 	if amount < 0 or amount > money:
