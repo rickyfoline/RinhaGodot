@@ -106,13 +106,21 @@ func _run() -> void:
 	for item in steals:
 		if item.get_meta("owner") == "Juvenal":
 			juvenal = item
+	var others: Array[Interactable] = []
+	for item in steals:
+		if item != juvenal:
+			others.append(item)
 	juvenal.interact(hub.player)
 	await _frames(2)
 	_check(gs.owned_roosters.size() == 1 and gs.owned_roosters[0].nickname == "Índio", "roubou o Índio do Juvenal")
 	_check(gs.reputation == -6 and gs.stolen_from.has("Juvenal"), "roubo tira 6 de reputação")
-	steals[0].interact(hub.player) if steals[0] != juvenal else steals[1].interact(hub.player)
+	_check(gs.owned_roosters[0].origin == RoosterData.Origin.STOLEN and not gs.owned_roosters[0].abilities.is_empty(), "galo roubado tem habilidades e origem 'roubado'")
+	others[0].interact(hub.player)
 	await _frames(2)
-	_check(gs.owned_roosters.size() == 1 and hub.hud.toast_text().contains("já tem galo"), "não rouba um segundo galo no MVP")
+	_check(gs.owned_roosters.size() == 2 and gs.reputation == -9, "rouba o segundo galo (2 baias), reputação −3")
+	others[1].interact(hub.player)
+	await _frames(2)
+	_check(gs.owned_roosters.size() == 2 and hub.hud.toast_text().contains("cheio"), "com as 2 baias cheias não rouba o terceiro")
 
 	# --- Pausa ---
 	_check(pause.can_pause(), "pausa funciona no mundo")
@@ -140,13 +148,13 @@ func _run() -> void:
 	await _frames(10)
 	hub = current_scene as Hub
 	_check(hub != null, "Continuar abre o mundo")
-	_check(gs.money == 37 and gs.reputation == -6 and gs.character_type == 2, "mesmo dinheiro, reputação e personagem")
-	_check(gs.owned_roosters.size() == 1 and gs.owned_roosters[0].nickname == "Índio", "mesmo galo")
+	_check(gs.money == 37 and gs.reputation == -9 and gs.character_type == 2, "mesmo dinheiro, reputação e personagem")
+	_check(gs.owned_roosters.size() == 2 and gs.owned_roosters[0].nickname == "Índio", "mesmos galos")
 	var left := 0
 	for item in hub.interactables:
 		if item.action == &"steal":
 			left += 1
-	_check(left == 2, "galo roubado não volta ao quintal do vizinho")
+	_check(left == 1, "galos roubados não voltam ao quintal dos vizinhos")
 
 	# --- Herdeiro ---
 	gs.start_new_game(load("res://data/characters/heir.tres"))

@@ -50,6 +50,10 @@ extends Resource
 ## Duração do "ROUND X" quando o jogador tem item de luta (tempo para apertar F).
 @export var pre_round_with_item: float = 2.0
 
+@export_group("Aposta zero")
+## Luta com aposta 0 não deixa cansaço, desgaste nem fome (o Zé Ninguém consegue treinar sem dinheiro).
+@export var free_fights_cost_nothing: bool = true
+
 @export_group("Saciedade")
 ## Saciedade perdida a cada luta (vença ou perca).
 @export var satiety_per_match: float = 25.0

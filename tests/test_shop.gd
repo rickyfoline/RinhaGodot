@@ -73,7 +73,7 @@ func _init() -> void:
 	await _frames(2)
 	coop.feed()
 	_check(is_equal_approx(rooster.satiety, 65.0) and gs.item_count(&"feed_corn") == 0, "ração comprada alimenta no galinheiro")
-	_check(not coop.heal_button.disabled, "galinheiro oferece a Vitamina")
+	_check(not coop.slot_buttons[0]["heal"].disabled, "galinheiro oferece a Vitamina")
 	coop.use_heal()
 	_check(is_equal_approx(rooster.tiredness, 20.0) and gs.item_count(&"vitamin") == 0 and gs.heal_uses_left == 1, "Vitamina tira 30 de cansaço e gasta 1 uso")
 	gs.add_item(&"vitamin", 3)
@@ -116,6 +116,7 @@ func _init() -> void:
 	bm._running = false
 	bm._wins = {bm.player_rooster: 2, bm.enemy_rooster: 0}
 	bm.player_rooster.current_fatigue = 100.0  # termina esgotado
+	gs.current_bet = 10  # aposta 0 não deixaria cansaço
 	bm._finish_match(bm.player_rooster)
 	await _frames(2)
 	var panel := bm.hud.get_node("ResultPanel")

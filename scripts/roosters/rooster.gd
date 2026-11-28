@@ -140,9 +140,8 @@ func _paint_model(model: Node) -> void:
 	var rules := CoatRules.load_default()
 	if rules == null:
 		return
-	# coat_id fica no RoosterData (sorteado ao nascer). Se ainda não existir, usa as cores da espécie.
-	var coat_id = data.get("coat_id") if data else null
-	var coat: RoosterCoat = rules.find_coat(StringName(coat_id)) if coat_id != null else null
+	# coat_id fica no RoosterData (sorteado ao nascer). Sem pelagem, usa as cores da espécie.
+	var coat: RoosterCoat = rules.find_coat(data.coat_id) if data else null
 	RoosterPainter.paint(model, species, coat, rules)
 
 

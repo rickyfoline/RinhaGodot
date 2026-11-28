@@ -1,7 +1,7 @@
 extends SceneTree
 ## Teste das pelagens e cores de tier:
 ##   godot --headless --path . --script res://tests/test_coats.gd
-## Confere as regras de cor, o sorteio e a pintura do modelo.
+## Confere as regras de cor, o sorteio, a herança no ovo, o save e a pintura do modelo.
 
 var _failures := 0
 
@@ -36,6 +36,28 @@ func _init() -> void:
 	for i in 200:
 		seen[rules.random_coat_id()] = true
 	_check(seen.size() >= 4, "200 sorteios dão pelo menos 4 pelagens (%d)" % seen.size())
+
+	# RoosterData: sorteio ao nascer, save e herança no ovo.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var born := {}
+	for i in 100:
+		born[RoosterData.create_random(caipira, "", rng).coat_id] = true
+	_check(born.size() >= 4 and not born.has(&""), "create_random sorteia pelagens (%d diferentes)" % born.size())
+	var mom := RoosterData.create_random(caipira, "", rng)
+	mom.coat_id = &"preto"
+	_check(RoosterData.from_dict(mom.to_dict()).coat_id == &"preto", "pelagem volta do save")
+	var old_save := mom.to_dict()
+	old_save.erase("coat_id")
+	_check(RoosterData.from_dict(old_save).coat_id != &"", "save antigo ganha uma pelagem")
+	var dad := RoosterData.create_random(fighter, "", rng)
+	dad.coat_id = &"branco"
+	var from_parents := 0
+	for i in 100:
+		var chick := RoosterData.breed(mom, dad, rng)
+		if chick.coat_id == &"preto" or chick.coat_id == &"branco":
+			from_parents += 1
+	_check(from_parents >= 80, "filhote herda a pelagem de um dos pais (%d/100)" % from_parents)
 
 	# Pintura: corpo com a cor da pelagem e crista com a cor do tier.
 	var carijo := rules.find_coat(&"carijo")

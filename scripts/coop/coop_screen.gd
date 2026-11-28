@@ -1,8 +1,10 @@
 class_name CoopScreen
 extends CanvasLayer
-## Tela do Galinheiro (Fase 8), aberta pelo galinheiro do quintal.
-## MVP: 1 slot, o galo que vai para a luta (GameState.owned_roosters[0]).
-## Mostra saciedade, cansaço e desgaste; deixa alimentar com ração do Bolso e descansar.
+## Tela do Galinheiro: as baias (2 no começo) e o ninho.
+## Em cada baia: saciedade, cansaço, desgaste, atributos, habilidades e os botões
+## Alimentar, Descansar (prende o galo na baia por 10 min), Vitamina e "Levar para a luta".
+## No ninho: com 2 galos, "Pôr ovo"; depois de chocar, o filhote ocupa uma baia livre.
+## Entrar no galinheiro zera a arena (quem chama é o Hub).
 
 signal closed
 
@@ -10,15 +12,14 @@ var rules: CoopRules
 var hunger_max_penalty := 0.3
 
 var _game_state: Node
-var _title: Label
-var _info: Label
-var _stats: Label
+var _slots_box: HBoxContainer
+var _nest_label: Label
 var _message: Label
-var _bars := {}  # nome -> ProgressBar
-var feed_button: Button
-var rest_button: Button
-var heal_button: Button
+var _tick := 0.0
+var egg_button: Button
 var close_button: Button
+## Botões por baia (para testes e para atualizar): [{feed, rest, heal, pick}]
+var slot_buttons: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -29,54 +30,44 @@ func _ready() -> void:
 	shade.color = Color(0, 0, 0, 0.45)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(720, 0)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("3b2616")
-	style.border_color = Color("c9a46a")
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(14)
-	style.set_content_margin_all(22)
-	panel.add_theme_stylebox_override("panel", style)
+	var panel := UiStyle.panel(Color("3b2616"), Color("c9a46a"), 20)
+	UiStyle.center(panel)
 	add_child(panel)
-
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
-	_title = _label(34, Color("ffd35a"))
-	_title.text = "Galinheiro"
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_title)
-	_info = _label(22, Color("fff2c0"))
-	box.add_child(_info)
-	for entry in [["satiety", "Saciedade", Color("6cc24a")], ["tiredness", "Cansaço", Color("f0a030")], ["wear", "Desgaste", Color("b0503a")]]:
-		box.add_child(_bar_row(entry[0], entry[1], entry[2]))
-	_stats = _label(18, Color(1, 1, 1, 0.85))
-	box.add_child(_stats)
-
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 12)
-	box.add_child(buttons)
-	feed_button = _button("Alimentar")
-	rest_button = _button("Descansar")
-	heal_button = _button("Vitamina")
-	close_button = _button("Fechar (Esc)")
-	heal_button.pressed.connect(use_heal)
-	for b in [feed_button, rest_button, heal_button, close_button]:
-		buttons.add_child(b)
-	feed_button.pressed.connect(feed)
-	rest_button.pressed.connect(rest)
-	close_button.pressed.connect(close)
-	_message = _label(18, Color("ffe9a0"))
+	var title := UiStyle.label("Galinheiro", 34, Color("ffd35a"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	_slots_box = HBoxContainer.new()
+	_slots_box.add_theme_constant_override("separation", 16)
+	box.add_child(_slots_box)
+	var nest := HBoxContainer.new()
+	nest.alignment = BoxContainer.ALIGNMENT_CENTER
+	nest.add_theme_constant_override("separation", 14)
+	box.add_child(nest)
+	_nest_label = UiStyle.label("", 20, Color("fff2c0"))
+	nest.add_child(_nest_label)
+	egg_button = UiStyle.button("Pôr ovo", 200, 20)
+	egg_button.pressed.connect(egg_action)
+	nest.add_child(egg_button)
+	_message = UiStyle.label("", 18, Color("ffe9a0"))
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.custom_minimum_size = Vector2(900, 0)
 	box.add_child(_message)
+	close_button = UiStyle.button("Fechar (Esc)", 200, 20)
+	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_button.pressed.connect(close)
+	box.add_child(close_button)
 	refresh()
+
+
+func _process(delta: float) -> void:
+	_tick += delta
+	if _tick >= 1.0:  # Contagem do descanso e do ovo.
+		_tick = 0.0
+		refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -85,56 +76,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _label(size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color("1a1008"))
-	label.add_theme_constant_override("outline_size", 6)
-	return label
+func _now() -> float:
+	return _game_state.now() if _game_state else 0.0
 
 
-func _button(text: String) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(130, 46)
-	b.add_theme_font_size_override("font_size", 20)
-	return b
+func roosters() -> Array:
+	return _game_state.owned_roosters if _game_state else []
 
 
-func _bar_row(key: String, title: String, color: Color) -> Control:
-	var row := HBoxContainer.new()
-	var name_label := _label(20, Color.WHITE)
-	name_label.text = title
-	name_label.custom_minimum_size = Vector2(120, 0)
-	row.add_child(name_label)
-	var bar := ProgressBar.new()
-	bar.max_value = 100
-	bar.custom_minimum_size = Vector2(300, 24)
-	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.set_corner_radius_all(6)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0, 0, 0, 0.45)
-	back.set_corner_radius_all(6)
-	bar.add_theme_stylebox_override("fill", fill)
-	bar.add_theme_stylebox_override("background", back)
-	row.add_child(bar)
-	var value_label := _label(20, Color.WHITE)
-	value_label.custom_minimum_size = Vector2(56, 0)
-	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value_label)
-	_bars[key] = [bar, value_label]
-	return row
-
-
-## O galo do slot (o que luta).
+## Galo da baia 0 (compatível com a tela antiga de 1 baia).
 func rooster() -> RoosterData:
-	if _game_state == null or _game_state.owned_roosters.is_empty():
-		return null
-	return _game_state.owned_roosters[0]
+	var list := roosters()
+	return list[0] if not list.is_empty() else null
 
 
 func feed_count() -> int:
@@ -143,35 +96,122 @@ func feed_count() -> int:
 	return _game_state.item_count(rules.feed_item.id)
 
 
+# --- Montagem das baias ---------------------------------------------------------
+
 func refresh() -> void:
-	var r := rooster()
-	if r == null:
-		_info.text = "Slot vazio: você não tem galo."
-		feed_button.disabled = true
-		rest_button.disabled = true
+	if _game_state == null:
 		return
-	var stars := "★".repeat(r.stars) if r.stars > 0 else "sem estrelas"
-	_info.text = "Slot 1: %s (%s, %s)" % [r.nickname, r.species.display_name if r.species else "?", stars]
-	for key in _bars:
-		var value: float = r.get(key)
-		_bars[key][0].value = value
-		_bars[key][1].text = str(roundi(value))
-	var perf := roundi(r.performance(hunger_max_penalty) * 100.0)
+	for child in _slots_box.get_children():
+		_slots_box.remove_child(child)
+		child.queue_free()
+	slot_buttons.clear()
+	for i in _game_state.coop_slots:
+		_slots_box.add_child(_slot_panel(i))
+	_refresh_nest()
+
+
+func _slot_panel(index: int) -> Control:
+	var list := roosters()
+	var active: bool = index == _game_state.active_index and index < list.size()
+	var panel := UiStyle.panel(Color("2a1a0e"), Color("ffd35a") if active else Color("6b4a2c"), 14)
+	panel.custom_minimum_size = Vector2(440, 0)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	if index >= list.size():
+		box.add_child(UiStyle.label("Baia %d: vazia" % (index + 1), 22, Color(1, 1, 1, 0.6)))
+		box.add_child(UiStyle.label("Roube um galo no Bairro ou\nchoque um ovo no ninho.", 18, Color(1, 1, 1, 0.5)))
+		slot_buttons.append({})
+		return panel
+	var r: RoosterData = list[index]
+	var now := _now()
+	var header := "Baia %d: %s (%s, %s) %s" % [index + 1, r.nickname, r.species.display_name, r.origin_text(),
+		"★".repeat(r.stars) if r.stars > 0 else ""]
+	box.add_child(UiStyle.label(header, 20, Color("fff2c0")))
+	var skills := ", ".join(PackedStringArray(r.abilities.map(func(a: AbilityData) -> String: return a.display_name)))
+	box.add_child(UiStyle.label("Habilidades: %s" % (skills if skills != "" else "nenhuma"), 17, Color("9fd3ff")))
+	for entry in [["Saciedade", r.satiety, Color("6cc24a")], ["Cansaço", r.tiredness, Color("f0a030")], ["Desgaste", r.wear, Color("b0503a")]]:
+		box.add_child(_bar_row(entry[0], entry[1], entry[2]))
 	var s := r.stats
-	_stats.text = "Fadiga %d/100 — %s\nDesempenho na luta: %d%%  •  Vida %d  •  Força %d  •  Precisão %d%%" % [
-		roundi(r.fatigue()), "pronto para lutar" if r.can_fight() else "EXAUSTO, não pode lutar",
-		perf, roundi(s.health), roundi(s.strength), roundi(s.accuracy)]
+	var state := "pronto" if r.can_fight() else "EXAUSTO"
+	if r.is_resting(now):
+		var left := r.rest_seconds_left(now)
+		state = "descansando %d:%02d" % [left / 60, left % 60]
+	box.add_child(UiStyle.label("Vida %d • Força %.1f • Precisão %d%% • Vel. %.2f\nCrítico %d%% • Estamina %d • Desempenho %d%% • %s" % [
+		roundi(s.health), s.strength, roundi(s.accuracy), s.attack_speed, roundi(s.critical_chance), roundi(s.stamina),
+		roundi(r.performance(hunger_max_penalty) * 100.0), state], 16))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	box.add_child(grid)
 	var feed_name := rules.feed_item.display_name if rules and rules.feed_item else "Ração"
-	feed_button.text = "Alimentar (%s ×%d)" % [feed_name, feed_count()]
-	feed_button.disabled = feed_count() <= 0 or r.satiety >= 99.5
-	rest_button.disabled = r.tiredness <= 0.01
+	var feed := UiStyle.button("Alimentar (%s ×%d)" % [feed_name, feed_count()], 210, 16)
+	feed.disabled = feed_count() <= 0 or r.satiety >= 99.5
+	feed.pressed.connect(feed_rooster.bind(r))
+	var rest_b := UiStyle.button("Descansar", 210, 16)
+	rest_b.disabled = r.tiredness <= 0.01 or r.is_resting(now)
+	if r.is_resting(now):
+		rest_b.text = "Descansando…"
+	rest_b.pressed.connect(rest_rooster.bind(r))
 	var heal := ItemCatalog.first_owned(_game_state, ItemData.Kind.HEAL)
-	heal_button.text = "%s ×%d" % [heal.display_name if heal else "Vitamina", _game_state.item_count(heal.id) if heal else 0]
-	heal_button.disabled = heal == null or r.tiredness <= 0.01 or _game_state.heal_uses_left <= 0
+	var heal_b := UiStyle.button("%s ×%d" % [heal.display_name if heal else "Vitamina", _game_state.item_count(heal.id) if heal else 0], 210, 16)
+	heal_b.disabled = heal == null or r.tiredness <= 0.01 or _game_state.heal_uses_left <= 0
+	heal_b.pressed.connect(heal_rooster.bind(r))
+	var pick := UiStyle.button("Vai para a luta ✓" if active else "Levar para a luta", 210, 16)
+	pick.disabled = active
+	pick.pressed.connect(set_active.bind(index))
+	for b in [feed, rest_b, heal_b, pick]:
+		grid.add_child(b)
+	slot_buttons.append({"feed": feed, "rest": rest_b, "heal": heal_b, "pick": pick})
+	return panel
 
 
-func feed() -> void:
-	var r := rooster()
+func _bar_row(title: String, value: float, color: Color) -> Control:
+	var row := HBoxContainer.new()
+	var name_label := UiStyle.label(title, 17)
+	name_label.custom_minimum_size = Vector2(100, 0)
+	row.add_child(name_label)
+	var bar := ProgressBar.new()
+	bar.max_value = 100
+	bar.value = value
+	bar.custom_minimum_size = Vector2(250, 18)
+	bar.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(5)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0, 0, 0, 0.45)
+	back.set_corner_radius_all(5)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", back)
+	row.add_child(bar)
+	var v := UiStyle.label(str(roundi(value)), 17)
+	v.custom_minimum_size = Vector2(40, 0)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(v)
+	return row
+
+
+func _refresh_nest() -> void:
+	var egg: Dictionary = _game_state.egg
+	var now := _now()
+	if egg.is_empty():
+		_nest_label.text = "Ninho vazio. Com 2 galos, dá para pôr um ovo (cada pai gasta %d de saciedade)." % roundi(rules.egg_satiety_cost if rules else 20.0)
+		egg_button.text = "Pôr ovo"
+		egg_button.disabled = not can_lay_egg()
+	elif now < float(egg.get("ready_at", 0.0)):
+		var left := ceili(float(egg["ready_at"]) - now)
+		_nest_label.text = "Ovo chocando: falta %d:%02d" % [left / 60, left % 60]
+		egg_button.text = "Chocando…"
+		egg_button.disabled = true
+	else:
+		_nest_label.text = "O ovo chocou! Precisa de uma baia livre para o pintinho." if not _game_state.has_free_slot() else "O ovo chocou!"
+		egg_button.text = "Pegar pintinho"
+		egg_button.disabled = not _game_state.has_free_slot()
+
+
+# --- Ações ------------------------------------------------------------------------
+
+func feed_rooster(r: RoosterData) -> void:
 	if r == null or rules == null or rules.feed_item == null:
 		return
 	if r.satiety >= 99.5:
@@ -184,23 +224,93 @@ func feed() -> void:
 	refresh()
 
 
-func rest() -> void:
-	var r := rooster()
+## Descansa: tira cansaço agora e prende o galo na baia por 10 minutos.
+func rest_rooster(r: RoosterData) -> void:
 	if r == null or rules == null:
 		return
+	if r.is_resting(_now()):
+		_message.text = "%s ainda está descansando." % r.nickname
+		return
 	var recovered := r.rest(rules.rest_recovery, rules.rest_satiety_cost)
-	_message.text = "%s descansou: cansaço −%d, saciedade −%d." % [r.nickname, roundi(recovered), roundi(rules.rest_satiety_cost)]
+	r.rest_until = _now() + rules.rest_cooldown
+	_message.text = "%s descansou: cansaço −%d, saciedade −%d. Fica na baia por %d min." % [r.nickname,
+		roundi(recovered), roundi(rules.rest_satiety_cost), roundi(rules.rest_cooldown / 60.0)]
 	refresh()
 
 
-## Usa uma cura do Bolso (até 2 entre as lutas).
-func use_heal() -> void:
-	_message.text = ItemCatalog.use_heal(_game_state, rooster())
+func heal_rooster(r: RoosterData) -> void:
+	_message.text = ItemCatalog.use_heal(_game_state, r)
 	refresh()
+
+
+func set_active(index: int) -> void:
+	if index < roosters().size():
+		_game_state.active_index = index
+		_message.text = "%s vai para a luta." % roosters()[index].nickname
+	refresh()
+
+
+func can_lay_egg() -> bool:
+	if _game_state == null or not _game_state.egg.is_empty() or roosters().size() < 2:
+		return false
+	var cost := rules.egg_satiety_cost if rules else 20.0
+	return roosters()[0].satiety >= cost and roosters()[1].satiety >= cost
+
+
+## Botão do ninho: pôr ovo ou pegar o pintinho.
+func egg_action() -> void:
+	if _game_state.egg.is_empty():
+		lay_egg()
+	else:
+		hatch_egg()
+
+
+func lay_egg() -> bool:
+	if not can_lay_egg():
+		_message.text = "Para pôr um ovo: 2 galos nas baias, cada um com saciedade %d ou mais, e ninho vazio." % roundi(rules.egg_satiety_cost if rules else 20.0)
+		return false
+	var a: RoosterData = roosters()[0]
+	var b: RoosterData = roosters()[1]
+	var cost := rules.egg_satiety_cost if rules else 20.0
+	a.satiety -= cost
+	b.satiety -= cost
+	var chick := RoosterData.breed(a, b)
+	_game_state.egg = {"ready_at": _now() + (rules.egg_hatch_time if rules else 600.0), "rooster": chick.to_dict()}
+	_message.text = "%s e %s fizeram um ovo! Choca em %d min." % [a.nickname, b.nickname, roundi((rules.egg_hatch_time if rules else 600.0) / 60.0)]
+	refresh()
+	return true
+
+
+func hatch_egg() -> RoosterData:
+	var egg: Dictionary = _game_state.egg
+	if egg.is_empty() or _now() < float(egg.get("ready_at", 0.0)):
+		return null
+	if not _game_state.has_free_slot():
+		_message.text = "Sem baia livre. Venda um galo no Mercado Negro para abrir espaço."
+		return null
+	var chick := RoosterData.from_dict(egg["rooster"])
+	_game_state.add_rooster(chick)
+	_game_state.egg = {}
+	_message.text = "Nasceu %s! Galo criado vale mais no Mercado Negro." % chick.nickname
+	refresh()
+	return chick
 
 
 func message_text() -> String:
 	return _message.text
+
+
+# Compatibilidade com o código/testes da tela de 1 baia (agem no galo da baia 1).
+func feed() -> void:
+	feed_rooster(rooster())
+
+
+func rest() -> void:
+	rest_rooster(rooster())
+
+
+func use_heal() -> void:
+	heal_rooster(rooster())
 
 
 func close() -> void:

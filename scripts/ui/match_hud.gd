@@ -6,7 +6,8 @@ extends CanvasLayer
 ## (procure por "_build_" abaixo para ver cada um).
 
 ## O jogador clicou no botão da habilidade (a tecla Espaço é tratada no BattleManager).
-signal ability_pressed
+## Botão de habilidade clicado (slot 0 = tecla 1, slot 1 = tecla 2).
+signal ability_pressed(slot: int)
 ## O jogador escolheu uma habilidade na tela inicial (índice na lista).
 signal ability_chosen(index: int)
 ## Botões da tela de resultado.
@@ -53,6 +54,10 @@ var enemy_wins_label: Label
 var round_label: Label
 var timer_label: Label
 var ability_button: Button
+## Segunda habilidade do galo (tecla 2). Escondido se o galo só tem uma.
+var ability_button_2: Button
+var _ability_count := 1
+var _ability_pulse_2: Tween
 var picker: PanelContainer
 var _ability_pulse: Tween
 var _message_tween: Tween
@@ -66,7 +71,7 @@ func _ready() -> void:
 	for label in [player_text, enemy_text, hint_label]:
 		_style_label(label, 20)
 	_style_label(result_label, 84)
-	hint_label.text = "ESPAÇO: habilidade   •   R: reiniciar"
+	hint_label.text = "1 / 2: habilidades   •   F: item   •   Esc: pausa"
 	player_mana_bar = _build_mana_bar(player_bar)
 	enemy_mana_bar = _build_mana_bar(enemy_bar)
 	enemy_mana_bar.fill_mode = ProgressBar.FILL_END_TO_BEGIN
@@ -131,25 +136,55 @@ func show_result(text: String, color: Color) -> void:
 # --- Habilidade -----------------------------------------------------------------
 
 func set_ability(ability: AbilityData) -> void:
-	ability_button.text = "ESPAÇO  •  %s  (%d de mana)" % [ability.display_name, roundi(ability.mana_cost)]
-	ability_button.add_theme_color_override("font_color", ability.color)
-	ability_button.add_theme_color_override("font_hover_color", ability.color)
-	ability_button.add_theme_color_override("font_disabled_color", ability.color.darkened(0.55))
+	set_abilities([ability])
 
 
-## Liga/desliga o botão. Ligado = mana cheia, o botão pulsa.
-func set_ability_ready(is_ready: bool) -> void:
-	if ability_button.disabled == (not is_ready):
+## Mostra 1 ou 2 botões com as habilidades do galo (teclas 1 e 2).
+func set_abilities(abilities: Array) -> void:
+	_ability_count = clampi(abilities.size(), 1, 2)
+	for slot in 2:
+		var button := ability_button if slot == 0 else ability_button_2
+		if slot >= abilities.size():
+			button.hide()
+			continue
+		var ability: AbilityData = abilities[slot]
+		button.text = "%d  •  %s  (%d)" % [slot + 1, ability.display_name, roundi(ability.mana_cost)]
+		button.add_theme_color_override("font_color", ability.color)
+		button.add_theme_color_override("font_hover_color", ability.color)
+		button.add_theme_color_override("font_disabled_color", ability.color.darkened(0.55))
+		if _ability_count == 2:
+			button.offset_left = -330.0 if slot == 0 else 10.0
+			button.offset_right = -10.0 if slot == 0 else 330.0
+		else:
+			button.offset_left = -200.0
+			button.offset_right = 200.0
+		button.show()
+
+
+## Liga/desliga o botão da habilidade. Ligado = mana para o custo, o botão pulsa.
+func set_ability_ready(is_ready: bool, slot := 0) -> void:
+	var button := ability_button if slot == 0 else ability_button_2
+	if button.disabled == (not is_ready):
 		return
-	ability_button.disabled = not is_ready
-	if _ability_pulse and _ability_pulse.is_valid():
-		_ability_pulse.kill()
-	ability_button.pivot_offset = ability_button.size / 2.0
-	ability_button.scale = Vector2.ONE
+	button.disabled = not is_ready
+	var pulse := _ability_pulse if slot == 0 else _ability_pulse_2
+	if pulse and pulse.is_valid():
+		pulse.kill()
+	button.pivot_offset = button.size / 2.0
+	button.scale = Vector2.ONE
 	if is_ready:
-		_ability_pulse = create_tween().set_loops()
-		_ability_pulse.tween_property(ability_button, "scale", Vector2.ONE * 1.08, 0.35)
-		_ability_pulse.tween_property(ability_button, "scale", Vector2.ONE, 0.35)
+		pulse = create_tween().set_loops()
+		pulse.tween_property(button, "scale", Vector2.ONE * 1.06, 0.35)
+		pulse.tween_property(button, "scale", Vector2.ONE, 0.35)
+	if slot == 0:
+		_ability_pulse = pulse
+	else:
+		_ability_pulse_2 = pulse
+
+
+func _show_ability_buttons(show: bool) -> void:
+	ability_button.visible = show
+	ability_button_2.visible = show and _ability_count == 2
 
 
 ## Tela inicial: escolher 1 das habilidades (teclas 1, 2, 3 ou clique).
@@ -190,14 +225,14 @@ func show_ability_picker(abilities: Array[AbilityData], highlighted: int) -> voi
 	box.add_child(tip)
 	add_child(picker)
 	picker.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
-	ability_button.hide()
+	_show_ability_buttons(false)
 
 
 func hide_ability_picker() -> void:
 	if picker:
 		picker.queue_free()
 		picker = null
-	ability_button.show()
+	_show_ability_buttons(true)
 
 
 # --- Montagem dos elementos novos ----------------------------------------------
@@ -244,10 +279,17 @@ func _build_round_info() -> void:
 
 
 func _build_ability_button() -> void:
-	ability_button = Button.new()
-	ability_button.custom_minimum_size = Vector2(400, 58)
-	ability_button.add_theme_font_size_override("font_size", 24)
-	ability_button.focus_mode = Control.FOCUS_NONE
+	ability_button = _make_ability_button(0)
+	ability_button_2 = _make_ability_button(1)
+	ability_button_2.hide()
+
+
+func _make_ability_button(slot: int) -> Button:
+	var button := Button.new()
+	button.name = "Ability%d" % (slot + 1)
+	button.custom_minimum_size = Vector2(320, 58)
+	button.add_theme_font_size_override("font_size", 22)
+	button.focus_mode = Control.FOCUS_NONE
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.12, 0.2, 0.4, 0.95)
 	normal.set_corner_radius_all(14)
@@ -256,20 +298,21 @@ func _build_ability_button() -> void:
 	var disabled := normal.duplicate() as StyleBoxFlat
 	disabled.bg_color = Color(0.15, 0.15, 0.18, 0.7)
 	disabled.border_color = Color(0.3, 0.3, 0.35)
-	ability_button.add_theme_stylebox_override("normal", normal)
-	ability_button.add_theme_stylebox_override("hover", normal)
-	ability_button.add_theme_stylebox_override("pressed", normal)
-	ability_button.add_theme_stylebox_override("disabled", disabled)
-	ability_button.disabled = true
-	ability_button.pressed.connect(func() -> void: ability_pressed.emit())
-	add_child(ability_button)
-	ability_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	ability_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	ability_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	ability_button.offset_left = -200.0
-	ability_button.offset_right = 200.0
-	ability_button.offset_top = -110.0
-	ability_button.offset_bottom = -54.0
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", normal)
+	button.add_theme_stylebox_override("pressed", normal)
+	button.add_theme_stylebox_override("disabled", disabled)
+	button.disabled = true
+	button.pressed.connect(func() -> void: ability_pressed.emit(slot))
+	add_child(button)
+	button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	button.offset_left = -200.0
+	button.offset_right = 200.0
+	button.offset_top = -110.0
+	button.offset_bottom = -54.0
+	return button
 
 
 func _bind(rooster: Rooster, name_label: Label, bar: ProgressBar, text: Label, mana_bar: ProgressBar) -> void:
@@ -325,7 +368,7 @@ func show_result_screen(match_result: BattleManager.MatchResult, player_wins: in
 		arena_completed := false, can_fight_again := true, heal_text := "") -> void:
 	var won := match_result <= BattleManager.MatchResult.WIN_POINTS
 	var color := Color(1.0, 0.85, 0.2) if won else Color(0.95, 0.4, 0.35)
-	ability_button.hide()
+	_show_ability_buttons(false)
 	hint_label.hide()
 	result_label.hide()
 	if result_panel:
@@ -433,7 +476,7 @@ func set_item_hint(text: String) -> void:
 
 ## Tela quando o galo chega com a fadiga no máximo: não dá para lutar, só sair.
 func show_exhausted_screen(rooster_name: String, retired: bool, in_arena: bool) -> void:
-	ability_button.hide()
+	_show_ability_buttons(false)
 	hint_label.hide()
 	result_label.hide()
 	hide_bet_modal()
@@ -513,7 +556,7 @@ var _bet_rules: EconomyRules
 
 
 func hide_ability() -> void:
-	ability_button.hide()
+	_show_ability_buttons(false)
 
 
 ## Janela antes da luta: escolher quanto apostar (0 = sem aposta).
@@ -523,7 +566,7 @@ func show_bet_modal(money: int, opponent_name: String, rules: EconomyRules) -> v
 	_bet_max = money
 	_bet_step = maxi(rules.bet_step, 1)
 	_bet_amount = mini(_bet_step * 2, money)
-	ability_button.hide()
+	_show_ability_buttons(false)
 	bet_panel = PanelContainer.new()
 	bet_panel.name = "BetPanel"
 	var style := StyleBoxFlat.new()
@@ -577,7 +620,7 @@ func hide_bet_modal() -> void:
 	if bet_panel:
 		bet_panel.queue_free()
 		bet_panel = null
-	ability_button.show()
+	_show_ability_buttons(true)
 
 
 ## Valor atual na janela de aposta.

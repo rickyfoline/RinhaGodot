@@ -35,7 +35,7 @@ RPG de criação e rinha de galos voxel, feito em **Godot 4.7** com GDScript.
 | Confirmar | Enter / clique |
 | Voltar | Backspace |
 | Pausar | Esc / P |
-| Habilidade | Q |
+| Habilidades do galo (luta) | 1 e 2 |
 
 ## Testes
 
@@ -144,11 +144,21 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - Cena principal: `ui/main_menu.tscn` com **Continuar** (só aparece com save), **Iniciar**, **Opções** e **Sair**. Fundo 3D com os personagens e um galo.
 - **Iniciar** → escolha de personagem (`ui/character_select.tscn`): um card por `CharacterOption` em `data/characters/*.tres`, com intro curta (Voltar / Começar).
   - **Herdeiro** (`heir.tres`): R$50, reputação 5, o galo Carijó e 3 rações.
-  - **Zé Ninguém** (`nobody.tres`): R$0, reputação 0, 1 ração e nenhum galo. No Bairro, 3 vizinhos têm galo solto no quintal: chegue perto e aperte **E** para roubar (Dona Cida e Seu Tonho: Caipira, reputação −3; Juvenal: Lutador, reputação −6). No MVP só dá para roubar o primeiro galo.
+  - **Zé Ninguém** (`nobody.tres`): R$0, reputação 0, 1 ração e nenhum galo. No Bairro, 3 vizinhos têm galo solto no quintal: chegue perto e aperte **E** para roubar (Dona Cida e Seu Tonho: Caipira, reputação −3; Juvenal: Lutador, reputação −6). Dá para roubar enquanto houver baia livre no galinheiro.
 - **Pausa** (Esc ou P, no mundo e na luta): Retomar, Opções e Sair para o menu (salva; luta em andamento devolve a aposta). Não abre por cima do galinheiro e da loja, onde o Esc fecha a tela.
 - **Opções**: volume de Música e Efeitos (buses de áudio em `default_bus_layout.tres`), tela cheia e resolução. Ficam em `user://settings.cfg` (autoload `Settings`).
 - **Save** automático (`user://save_01.json`): ao começar, ao chegar no mundo, depois das lutas, ao fechar galinheiro e loja, ao roubar e ao sair para o menu. **Continuar** volta ao mesmo estado, no quintal.
 - Teste: `godot --headless --path . --script res://tests/test_menus.gd` deve imprimir `MENUS_OK` (o teste guarda e devolve o seu save e as suas opções).
+
+## Galos únicos, ovo e Mercado Negro
+
+- Cada galo nasce com **atributos aleatórios** (±15% da espécie) e **1 ou 2 habilidades** próprias (Bicada Certeira, Esporada, Fúria). Não há mais escolha de habilidade antes da luta: o galo usa as dele, nas teclas **1** e **2**, cada uma com seu custo de mana.
+- **Aposta R$0** não gasta o galo: sem cansaço, desgaste nem fome (regra `free_fights_cost_nothing` em `MatchRules`).
+- **Galinheiro com 2 baias.** "Levar para a luta" escolhe o galo ativo. **Descansar** tira o cansaço e prende o galo na baia por **10 minutos reais**: nesse tempo ele não descansa de novo, não luta e não pode ser vendido.
+- **Ovo:** com 2 galos, cada um gasta 20 de saciedade e o ninho recebe um ovo. Ele choca em **10 minutos reais** (precisa de baia livre). O filhote herda a média dos pais com variação e pode herdar as habilidades deles.
+- **Mercado Negro** (Comércio): vende galos. Roubado vale **R$5–10**, criado **R$25–40**, os outros R$10–15, conforme a qualidade dos atributos.
+- Os relógios usam a hora real, então o tempo passa também com o jogo fechado.
+- Teste: `godot --headless --path . --script res://tests/test_breeding.gd` deve imprimir `CRIACAO_OK`.
 
 ## Pelagens e cor do tier
 
@@ -156,5 +166,5 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - **Pelagem** (`RoosterCoat`, um `.tres` por pelagem em `data/coats/`): troca o corpo, as asas/cauda e o peito. `weight` = chance no sorteio. `Original da espécie` mantém as cores do modelo.
 - **Cor do tier** (`data/coats/coat_rules.tres`): crista e pontas da cauda sempre com a cor do tier, para a raridade ser visível. T1 vermelho natural, T2 prata, T3 roxo, T4 azul-safira, T5 dourado com brilho (`tier_glow`).
 - Cada espécie diz quais casas da paleta são corpo, asas, peito e destaque (grupo **Cores do modelo** no Inspector do `.tres` da espécie).
-- O galo usa `RoosterData.coat_id`. Enquanto esse campo não existir, ele aparece com as cores da espécie e a cor do tier.
+- A pelagem fica em `RoosterData.coat_id`: sorteada em `create_random`, herdada no ovo (`breed`: 45% de cada pai, 10% de pelagem nova) e salva no save. Galo sem pelagem aparece com as cores da espécie.
 - Teste: `godot --headless --path . --script res://tests/test_coats.gd` deve imprimir `COATS_OK`.

@@ -100,11 +100,15 @@ func refresh(game_state: Node, arena: ArenaData) -> void:
 	if game_state == null or game_state.owned_roosters.is_empty():
 		_rooster_label.text = "Sem galo!\nRoube o galo de um vizinho no Bairro (oeste)"
 	else:
-		var r: RoosterData = game_state.owned_roosters[0]
+		var r: RoosterData = game_state.active_rooster()
 		var name := r.nickname if r.nickname != "" else (r.species.display_name if r.species else "Galo")
 		var state := "pronto para lutar" if r.can_fight() else "EXAUSTO"
-		_rooster_label.text = "%s %s — %s\nSaciedade %d • Fadiga %d/100 (cansaço %d • desgaste %d)" % [
-			name, "★".repeat(r.stars) if r.stars > 0 else "☆", state, roundi(r.satiety), roundi(r.fatigue()), roundi(r.tiredness), roundi(r.wear)]
+		var skills := ", ".join(PackedStringArray(r.abilities.map(func(a: AbilityData) -> String: return a.display_name)))
+		if game_state.has_method("now") and r.is_resting(game_state.now()):
+			state = "descansando"
+		_rooster_label.text = "%s %s — %s (%d/%d galos)\nHabilidades: %s\nSaciedade %d • Fadiga %d/100 (cansaço %d • desgaste %d)" % [
+			name, "★".repeat(r.stars) if r.stars > 0 else "☆", state, game_state.owned_roosters.size(), game_state.coop_slots,
+			skills if skills != "" else "nenhuma", roundi(r.satiety), roundi(r.fatigue()), roundi(r.tiredness), roundi(r.wear)]
 	if arena == null:
 		_arena_label.text = ""
 		return
