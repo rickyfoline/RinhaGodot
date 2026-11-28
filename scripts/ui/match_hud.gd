@@ -12,6 +12,9 @@ signal ability_chosen(index: int)
 ## Botões da tela de resultado.
 signal next_match_pressed
 signal back_to_coop_pressed
+## Janela de aposta (Fase 5).
+signal bet_confirmed(amount: int)
+signal bet_cancelled
 
 const RESULT_TEXT := {
 	BattleManager.MatchResult.WIN_KNOCKOUT: ["VITÓRIA POR NOCAUTE!", "Você leva o montante inteiro da aposta."],
@@ -304,7 +307,7 @@ var result_panel: PanelContainer
 
 ## Painel final: tipo de vitória/derrota, placar, aposta e os dois botões.
 func show_result_screen(match_result: BattleManager.MatchResult, player_wins: int, enemy_wins: int,
-		bet: int, payout: int) -> void:
+		bet: int, payout: int, reputation_change := 0) -> void:
 	var won := match_result <= BattleManager.MatchResult.WIN_POINTS
 	var color := Color(1.0, 0.85, 0.2) if won else Color(0.95, 0.4, 0.35)
 	ability_button.hide()
@@ -341,6 +344,8 @@ func show_result_screen(match_result: BattleManager.MatchResult, player_wins: in
 		detail.text += "\nAposta R$%d  →  você recebe R$%d" % [bet, payout]
 	else:
 		detail.text += "\nSem aposta nesta luta."
+	if reputation_change != 0:
+		detail.text += "\nReputação %+d" % reputation_change
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_style_label(detail, 24)
 	box.add_child(detail)
@@ -361,3 +366,118 @@ func show_result_screen(match_result: BattleManager.MatchResult, player_wins: in
 	result_panel.scale = Vector2.ONE * 0.6
 	create_tween().tween_property(result_panel, "scale", Vector2.ONE, 0.25) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# --- Aposta (Fase 5) --------------------------------------------------------------
+
+var bet_panel: PanelContainer
+var _bet_amount := 0
+var _bet_max := 0
+var _bet_step := 5
+var _bet_value_label: Label
+var _bet_preview: Label
+var _bet_rules: EconomyRules
+
+
+func hide_ability() -> void:
+	ability_button.hide()
+
+
+## Janela antes da luta: escolher quanto apostar (0 = sem aposta).
+func show_bet_modal(money: int, opponent_name: String, rules: EconomyRules) -> void:
+	hide_bet_modal()
+	_bet_rules = rules
+	_bet_max = money
+	_bet_step = maxi(rules.bet_step, 1)
+	_bet_amount = mini(_bet_step * 2, money)
+	ability_button.hide()
+	bet_panel = PanelContainer.new()
+	bet_panel.name = "BetPanel"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.08, 0.05, 0.92)
+	style.set_corner_radius_all(18)
+	style.set_content_margin_all(28)
+	style.border_color = Color(1.0, 0.85, 0.2)
+	style.set_border_width_all(4)
+	bet_panel.add_theme_stylebox_override("panel", style)
+	add_child(bet_panel)
+	bet_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	bet_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bet_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	bet_panel.add_child(box)
+	box.add_child(_bet_label("APOSTA contra %s" % opponent_name, 36, Color(1.0, 0.85, 0.2)))
+	box.add_child(_bet_label("Seu dinheiro: R$%d   •   o oponente cobre a aposta" % money, 20, Color.WHITE))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	row.add_child(_bet_button("−", func() -> void: _set_bet(_bet_amount - _bet_step), Vector2(64, 56)))
+	_bet_value_label = _bet_label("", 44, Color.WHITE)
+	_bet_value_label.custom_minimum_size = Vector2(200, 0)
+	row.add_child(_bet_value_label)
+	row.add_child(_bet_button("+", func() -> void: _set_bet(_bet_amount + _bet_step), Vector2(64, 56)))
+	var quick := HBoxContainer.new()
+	quick.alignment = BoxContainer.ALIGNMENT_CENTER
+	quick.add_theme_constant_override("separation", 10)
+	box.add_child(quick)
+	quick.add_child(_bet_button("Sem aposta", func() -> void: _set_bet(0), Vector2(150, 44)))
+	quick.add_child(_bet_button("Metade", func() -> void: _set_bet(_bet_max / 2), Vector2(150, 44)))
+	quick.add_child(_bet_button("Tudo", func() -> void: _set_bet(_bet_max), Vector2(150, 44)))
+	_bet_preview = _bet_label("", 18, Color(0.9, 0.85, 0.75))
+	box.add_child(_bet_preview)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 24)
+	box.add_child(actions)
+	var confirm := _bet_button("Confirmar", func() -> void: bet_confirmed.emit(_bet_amount), Vector2(220, 56))
+	confirm.name = "Confirm"
+	actions.add_child(confirm)
+	var cancel := _bet_button("Cancelar", func() -> void: bet_cancelled.emit(), Vector2(220, 56))
+	cancel.name = "Cancel"
+	actions.add_child(cancel)
+	_set_bet(_bet_amount)
+
+
+func hide_bet_modal() -> void:
+	if bet_panel:
+		bet_panel.queue_free()
+		bet_panel = null
+	ability_button.show()
+
+
+## Valor atual na janela de aposta.
+func current_bet_amount() -> int:
+	return _bet_amount
+
+
+func _set_bet(value: int) -> void:
+	_bet_amount = clampi(value, 0, _bet_max)
+	if _bet_value_label == null:
+		return
+	_bet_value_label.text = "R$%d" % _bet_amount
+	var r := _bet_rules
+	var M := BattleManager.MatchResult
+	_bet_preview.text = "Você recebe  •  Nocaute: R$%d   Pontos: R$%d   Derrota parcial: R$%d   Derrota total: R$0" % [
+		r.winnings(_bet_amount, M.WIN_KNOCKOUT), r.winnings(_bet_amount, M.WIN_POINTS),
+		r.winnings(_bet_amount, M.LOSS_PARTIAL)]
+
+
+func _bet_label(text: String, size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_label(label, size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _bet_button(text: String, action: Callable, min_size: Vector2) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = min_size
+	button.add_theme_font_size_override("font_size", 22)
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(action)
+	return button

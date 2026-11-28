@@ -11,6 +11,7 @@
 [ext_resource type="Resource" path="res://data/abilities/precise_peck.tres" id="9_peck"]
 [ext_resource type="Resource" path="res://data/abilities/spur_slash.tres" id="10_spur"]
 [ext_resource type="Resource" path="res://data/abilities/rage.tres" id="11_rage"]
+[ext_resource type="Resource" path="res://data/economy/economy_rules.tres" id="12_eco"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.36, 0.6, 0.86, 1)
@@ -63,6 +64,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, -0.3)
 [node name="BattleManager" type="Node" parent="." node_paths=PackedStringArray("player_rooster", "enemy_rooster", "hud", "camera", "arena")]
 script = ExtResource("5_battle")
 rules = ExtResource("6_rules")
+economy = ExtResource("12_eco")
 player_rooster = NodePath("../PlayerRooster")
 enemy_rooster = NodePath("../EnemyRooster")
 hud = NodePath("../MatchHud")

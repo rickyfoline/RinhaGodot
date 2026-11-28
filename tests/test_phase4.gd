@@ -20,7 +20,8 @@ func _init() -> void:
 	_check(BM.match_result_for(true, false) == BM.MatchResult.WIN_POINTS, "vitória por pontos")
 	_check(BM.match_result_for(false, false) == BM.MatchResult.LOSS_PARTIAL, "derrota parcial")
 	_check(BM.match_result_for(false, true) == BM.MatchResult.LOSS_TOTAL, "derrota total")
-	_check(BM.PAYOUT[BM.MatchResult.WIN_POINTS] == 0.75 and BM.PAYOUT[BM.MatchResult.LOSS_PARTIAL] == 0.1, "pagamentos do GDD (75% e 10%)")
+	var eco := load("res://data/economy/economy_rules.tres") as EconomyRules
+	_check(eco.payout_for(BM.MatchResult.WIN_POINTS) == 0.75 and eco.payout_for(BM.MatchResult.LOSS_PARTIAL) == 0.1, "pagamentos do GDD (75% e 10%)")
 
 	for file in ["ze_do_brejo", "tiao_espora", "coronel_bento"]:
 		var opp := load("res://data/opponents/%s.tres" % file) as OpponentProfile
@@ -39,6 +40,7 @@ func _init() -> void:
 	_check(bm.enemy_rooster.display_name() == "Tião Espora", "oponente vem do OpponentProfile")
 	_check(bm.enemy_ability.kind == AbilityData.Kind.BLEED, "habilidade do oponente é a do perfil")
 	bm._on_ability_chosen(2)  # Fúria
+	bm._on_bet_confirmed(0)
 	await create_timer(1.2).timeout
 	_check(is_equal_approx(bm.player_rooster.current_mana, 30.0) or bm.player_rooster.current_mana > 30.0,
 		"3 estrelas = luta começa com 30 de mana (mana %.0f)" % bm.player_rooster.current_mana)
@@ -84,6 +86,7 @@ func _init() -> void:
 	root.add_child(arena)
 	await process_frame
 	bm._on_ability_chosen(1)
+	bm._on_bet_confirmed(0)
 	var done := [false]
 	bm.match_finished.connect(func(_w: Rooster, _r: int) -> void: done[0] = true)
 	var frames := 0

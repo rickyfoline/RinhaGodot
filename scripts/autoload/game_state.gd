@@ -46,6 +46,30 @@ func reset_new_game() -> void:
 	current_bet = 0
 
 
+## Aposta antes da luta: tira o valor do saldo. Retorna false se não há dinheiro.
+func place_bet(amount: int) -> bool:
+	if amount < 0 or amount > money:
+		return false
+	money -= amount
+	current_bet = amount
+	return true
+
+
+## Desfaz a aposta (devolve o dinheiro), por exemplo se a luta for cancelada.
+func cancel_bet() -> void:
+	money += current_bet
+	current_bet = 0
+
+
+## Fecha a aposta no fim da luta: paga o que o jogador ganhou e muda a reputação.
+## Retorna o dinheiro recebido.
+func settle_bet(winnings: int, reputation_change: int) -> int:
+	money += winnings
+	reputation += reputation_change
+	current_bet = 0
+	return winnings
+
+
 ## Converte o estado num dicionário simples (para salvar em JSON).
 func to_dict() -> Dictionary:
 	return {

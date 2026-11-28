@@ -27,14 +27,6 @@ enum MatchResult {
 	LOSS_TOTAL,    ## Perdeu por nocaute no round decisivo: perde tudo.
 }
 
-## Quanto do montante da aposta o jogador recebe em cada resultado.
-const PAYOUT := {
-	MatchResult.WIN_KNOCKOUT: 1.0,
-	MatchResult.WIN_POINTS: 0.75,
-	MatchResult.LOSS_PARTIAL: 0.1,
-	MatchResult.LOSS_TOTAL: 0.0,
-}
-
 ## Emitido no fim da luta, com o vencedor e o resultado para o jogador.
 signal match_finished(winner: Rooster, result: MatchResult)
 ## Emitido no fim de cada round.
@@ -56,6 +48,11 @@ const RAGE_STATUS := preload("res://data/status/rage.tres")
 const BLEED_STATUS := preload("res://data/status/bleed.tres")
 
 @export var rules: MatchRules
+## Pagamento da aposta e reputação (Fase 5).
+@export var economy: EconomyRules
+## Só para testar a cena sozinha com F6: se o jogador estiver sem dinheiro, ganha
+## este valor para poder apostar. Na luta de verdade (vinda do mundo) não vale.
+@export var test_money: int = 50
 @export var player_rooster: Rooster
 @export var enemy_rooster: Rooster
 @export var hud: MatchHud
@@ -80,6 +77,10 @@ var enemy_ai: EnemyAi
 ## Último resultado (para a tela final e para a economia da Fase 5).
 var result: MatchResult
 var _last_round_reason: RoundEndReason
+var _is_test_run := false
+## Dinheiro recebido e reputação ganha na última luta.
+var last_winnings := 0
+var last_reputation_change := 0
 
 var player_ability: AbilityData
 var round_number := 0
@@ -87,6 +88,7 @@ var round_time_left := 0.0
 
 var _running := false
 var _choosing := false
+var _betting := false
 var _match_over := false
 var _wins := {}            # Rooster -> rounds ganhos
 var _cooldowns := {}       # Rooster -> segundos até o próximo ataque ficar pronto
@@ -98,6 +100,7 @@ func _ready() -> void:
 	player_data = next_player_data
 	if player_data == null:
 		player_data = RoosterData.create(default_player_species, "Você")
+	_is_test_run = next_player_data == null and next_opponent == null
 	opponent = next_opponent if next_opponent else default_opponent
 	next_player_data = null
 	next_opponent = null
@@ -118,6 +121,8 @@ func _ready() -> void:
 	hud.ability_chosen.connect(_on_ability_chosen)
 	hud.next_match_pressed.connect(_on_next_match)
 	hud.back_to_coop_pressed.connect(_on_back_to_coop)
+	hud.bet_confirmed.connect(_on_bet_confirmed)
+	hud.bet_cancelled.connect(_on_bet_cancelled)
 	if camera is ArenaCamera:
 		(camera as ArenaCamera).set_targets([player_rooster, enemy_rooster])
 	_choosing = true
@@ -132,7 +137,42 @@ func _on_ability_chosen(index: int) -> void:
 	player_ability = player_abilities[index]
 	hud.hide_ability_picker()
 	hud.set_ability(player_ability)
+	_open_bet()
+
+
+## Janela de aposta (Fase 5). Confirmar começa a luta; Cancelar volta à escolha da habilidade.
+func _open_bet() -> void:
+	var game_state := _game_state()
+	if _is_test_run and game_state and game_state.money <= 0:
+		game_state.money = test_money
+	_betting = true
+	hud.show_bet_modal(game_state.money if game_state else 0, opponent.display_name, economy)
+
+
+func _on_bet_confirmed(amount: int) -> void:
+	if not _betting:
+		return
+	var game_state := _game_state()
+	if game_state and not game_state.place_bet(amount):
+		return
+	_betting = false
+	hud.hide_bet_modal()
 	start_match()
+
+
+func _on_bet_cancelled() -> void:
+	if not _betting:
+		return
+	_betting = false
+	hud.hide_bet_modal()
+	hud.hide_ability()
+	_choosing = true
+	hud.show_ability_picker(player_abilities, clampi(last_choice, 0, player_abilities.size() - 1))
+
+
+func _game_state() -> Node:
+	return get_node_or_null("/root/GameState")
+
 
 
 func start_match() -> void:
@@ -212,11 +252,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	match event.keycode:
 		KEY_R:
 			# Reinicia a cena inteira (luta nova do zero), com os mesmos lutadores.
+			# Luta não terminada: a aposta volta para o jogador.
+			var game_state := _game_state()
+			if game_state and not _match_over:
+				game_state.cancel_bet()
+			if _is_test_run:
+				get_tree().reload_current_scene()
+				return
 			next_player_data = player_data
 			next_opponent = opponent
 			get_tree().reload_current_scene()
 		KEY_SPACE:
-			try_activate_ability(player_rooster)
+			if not _betting:
+				try_activate_ability(player_rooster)
 		KEY_1, KEY_2, KEY_3:
 			if _choosing:
 				_on_ability_chosen(event.keycode - KEY_1)
@@ -373,10 +421,14 @@ func _finish_round(winner: Rooster, reason: RoundEndReason, ends_match: bool) ->
 func _finish_match(winner: Rooster) -> void:
 	_match_over = true
 	result = match_result_for(winner == player_rooster, _last_round_reason == RoundEndReason.KNOCKOUT)
-	var game_state := get_node_or_null("/root/GameState")
+	var game_state := _game_state()
 	var bet: int = game_state.current_bet if game_state else 0
+	last_winnings = economy.winnings(bet, result)
+	last_reputation_change = economy.reputation_for(result)
+	if game_state:
+		game_state.settle_bet(last_winnings, last_reputation_change)
 	hud.show_result_screen(result, _wins[player_rooster], _wins[enemy_rooster], bet,
-		roundi(bet * 2 * PAYOUT[result]))
+		last_winnings, last_reputation_change)
 	if winner.is_alive():
 		winner.play_victory()
 	match_finished.emit(winner, result)

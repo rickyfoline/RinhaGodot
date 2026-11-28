@@ -49,6 +49,7 @@ func _run(choice: int, opponent: OpponentProfile, mode: String) -> Array:
 	root.add_child(arena)
 	await process_frame
 	bm._on_ability_chosen(choice)
+	bm._on_bet_confirmed(0)
 	var outcome := [null, -1]
 	bm.match_finished.connect(func(w: Rooster, r: int) -> void: outcome[0] = w; outcome[1] = r)
 	var frames := 0

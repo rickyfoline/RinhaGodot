@@ -69,3 +69,12 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - `scripts/ui/match_hud.gd`: tela de resultado com o tipo de vitória/derrota, a aposta e os botões "Próxima luta" e "Voltar ao galinheiro".
 - Teste: `godot --headless --path . --script res://tests/test_phase4.gd` deve imprimir `FASE4_OK`.
 - Simulação de equilíbrio: `godot --headless --path . --script res://tests/sim_matches.gd` (variáveis N, OPP e PLAYER).
+
+## Fase 5 — Economia
+
+- `scripts/economy/economy_rules.gd` + `data/economy/economy_rules.tres`: quanto do montante o jogador recebe (nocaute 100%, pontos 75%, derrota parcial 10%, derrota total 0%) e a reputação por resultado. O oponente cobre a aposta, então o montante é o dobro do que você apostou.
+- `GameState.place_bet()`, `cancel_bet()` e `settle_bet()`: a aposta sai do saldo na hora e o pagamento entra no fim da luta.
+- `scripts/ui/match_hud.gd`: janela de aposta depois da escolha da habilidade (−/+, Sem aposta, Metade, Tudo, prévia do que você recebe, Confirmar/Cancelar).
+- `scripts/ui/money_hud.gd` (autoload `MoneyHud`): dinheiro e reputação fixos no canto, com contagem animada. Para esconder numa tela: `MoneyHud.visible = false`.
+- Abrindo a arena direto com F6 e sem dinheiro, você ganha R$50 de teste (campo `Test Money` do BattleManager). Isso não vale nas lutas de verdade.
+- Teste: `godot --headless --path . --script res://tests/test_phase5.gd` deve imprimir `FASE5_OK`.
