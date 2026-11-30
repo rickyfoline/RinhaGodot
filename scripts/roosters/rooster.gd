@@ -290,6 +290,7 @@ func take_damage(amount: float, is_critical: bool) -> void:
 		return
 	current_health = maxf(current_health - amount, 0.0)
 	health_changed.emit(current_health, stats.health)
+	Sounds.play(&"crit" if is_critical else &"hit", 0.0, 0.08)
 	if is_critical:
 		_spawn_floating_text("%d!" % int(amount), Color(1.0, 0.82, 0.15), 110)
 		_spawn_floating_text("CRÍTICO", Color(1.0, 0.45, 0.1), 56, 0.45)
@@ -305,6 +306,7 @@ func take_damage(amount: float, is_critical: bool) -> void:
 ## O ataque do oponente errou: esquiva com um pulo para o lado.
 func show_miss() -> void:
 	_spawn_floating_text("MISS", Color(0.75, 0.8, 0.9), 64)
+	Sounds.play(&"miss", -3.0, 0.1)
 	var s: float = [-1.0, 1.0].pick_random()
 	_impulse_velocity += _right() * s * 3.2 - _forward() * 0.8
 	var t := _new_anim_tween()

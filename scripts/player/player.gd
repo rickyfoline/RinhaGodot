@@ -104,6 +104,7 @@ func pick_up(item: Grabbable) -> void:
 		return
 	_nearby.erase(item.pickup)
 	item.grab(self, body)
+	Sounds.play(&"pickup", -2.0, 0.1)
 	carrying = item
 	animator.carry_pose = true
 	_pick_target()

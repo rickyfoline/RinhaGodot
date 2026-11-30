@@ -120,6 +120,7 @@ func confirm_sell() -> int:
 	var price := rooster.sell_price()
 	_game_state.remove_rooster(rooster)
 	_game_state.money += price
+	Sounds.play(&"buy")
 	_message.text = "Vendeu %s por R$%d." % [rooster.nickname, price]
 	refresh()
 	return price

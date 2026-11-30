@@ -116,6 +116,7 @@ func _can_grab(item: Grabbable) -> bool:
 	var gs := _game_state()
 	if gs and not gs.has_free_slot():
 		hud.toast("O galinheiro está cheio (%d baias). Venda um galo no Mercado Negro antes." % gs.coop_slots)
+		Sounds.play(&"error")
 		return false
 	hud.toast("Você pegou %s de %s! Leve ele ao galinheiro." % [item.display_name, item.get_meta("steal_owner")])
 	return true
@@ -135,6 +136,7 @@ func _store_stolen_rooster(item: Grabbable) -> bool:
 		return false
 	if not gs.has_free_slot():
 		hud.toast("O galinheiro está cheio (%d baias). Venda um galo no Mercado Negro antes." % gs.coop_slots)
+		Sounds.play(&"error")
 		return false
 	var owner_name: String = item.get_meta("steal_owner")
 	var info: Array = NEIGHBOR_ROOSTERS[owner_name]
@@ -170,6 +172,7 @@ func _take_feed_sack() -> void:
 	feed_sack = null
 	hud.show_prompt(null)
 	hud.toast("+%d Ração de Milho no Bolso" % FEED_SACK_AMOUNT)
+	Sounds.play(&"buy")
 	hud.refresh(gs, farm_arena)
 	_autosave()
 
@@ -297,14 +300,17 @@ func _enter_arena() -> void:
 	var gs := _game_state()
 	if gs == null or gs.owned_roosters.is_empty():
 		hud.toast("Você não tem galo para lutar.")
+		Sounds.play(&"error")
 		return
 	var rooster: RoosterData = gs.active_rooster()
 	if rooster.is_resting(gs.now()):
 		var left := rooster.rest_seconds_left(gs.now())
 		hud.toast("%s está descansando na baia (falta %d:%02d). Escolha outro galo no galinheiro." % [rooster.nickname, left / 60, left % 60])
+		Sounds.play(&"error")
 		return
 	if not rooster.can_fight():
 		hud.toast("%s está exausto. Deixe ele descansar no galinheiro." % rooster.nickname)
+		Sounds.play(&"error")
 		return
 	BattleManager.next_player_data = rooster
 	BattleManager.next_arena = farm_arena

@@ -220,7 +220,9 @@ func confirm_buy() -> bool:
 	var reason := _cannot_buy_reason(_selected)
 	if reason != "":
 		_message.text = reason
+		Sounds.play(&"error")
 		return false
+	Sounds.play(&"buy")
 	_game_state.money -= _selected.price
 	_game_state.add_item(_selected.id)
 	_message.text = "Comprou %s. Agora tem %d no Bolso." % [_selected.display_name, _game_state.item_count(_selected.id)]

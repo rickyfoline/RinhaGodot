@@ -218,6 +218,7 @@ func feed_rooster(r: RoosterData) -> void:
 		_message.text = "%s está de papo cheio." % r.nickname
 	elif not _game_state.remove_item(rules.feed_item.id):
 		_message.text = "Sem %s no Bolso. Compre na Loja Agro." % rules.feed_item.display_name
+		Sounds.play(&"error")
 	else:
 		var gained := r.feed(rules.feed_item.satiety_gain)
 		_message.text = "%s comeu: saciedade +%d." % [r.nickname, roundi(gained)]
@@ -287,10 +288,12 @@ func hatch_egg() -> RoosterData:
 		return null
 	if not _game_state.has_free_slot():
 		_message.text = "Sem baia livre. Venda um galo no Mercado Negro para abrir espaço."
+		Sounds.play(&"error")
 		return null
 	var chick := RoosterData.from_dict(egg["rooster"])
 	_game_state.add_rooster(chick)
 	_game_state.egg = {}
+	Sounds.play(&"victory", -6.0)
 	_message.text = "Nasceu %s! Galo criado vale mais no Mercado Negro." % chick.nickname
 	refresh()
 	return chick

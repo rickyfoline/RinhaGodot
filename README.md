@@ -177,3 +177,10 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - **Roubar = levar para casa.** E no galo do vizinho pega ele no colo (precisa de baia livre). O roubo só conta ao soltar o galo na porta do galinheiro ("E: Guardar … no galinheiro"): aí ele entra numa baia e a reputação cai. Solto no caminho, ele fica no chão; saindo do mundo sem guardar, volta para o vizinho.
 - Carregando, o jogador anda a 85% da velocidade e não corre.
 - Teste: `godot --headless --path . --script res://tests/test_grab.gd` deve imprimir `PEGAR_OK`.
+
+## Fase 9 — Fechamento do MVP
+
+- **Sons temporários** (`audio/sfx/*.wav`, gerados por `python3 tools/make_sfx.py`): bicada, crítico, errou, habilidade, vitória, derrota, clique de botão, compra/venda, erro e pegar galo. Tocam no bus **SFX** pelo autoload `Sfx`; de qualquer script use `Sounds.play(&"hit")`. Todo botão faz clique sozinho.
+- **Windows:** o preset "Windows" está em `export_presets.cfg` (sai em `build/windows/RinhaDeGalo.exe`, com o jogo embutido). No editor: Projeto → Exportar → Windows. Pela linha de comando: `godot --headless --path . --export-release "Windows" build/windows/RinhaDeGalo.exe` (precisa dos export templates 4.7.2).
+- **Playtest automático** do critério de pronto: `godot --headless --path . --script res://tests/test_mvp_flow.gd` deve imprimir `MVP_OK` (menu → Herdeiro → arena → vence, perde, repete, vence a 3ª → aposta → galinheiro).
+- Teste dos sons: `tests/test_sfx.gd` → `SFX_OK`.

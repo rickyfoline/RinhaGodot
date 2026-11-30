@@ -490,6 +490,7 @@ func try_activate_ability(rooster: Rooster, slot := 0) -> bool:
 	var ability := ability_of(rooster, slot)
 	rooster.set_mana(rooster.current_mana - ability.mana_cost)
 	rooster.show_ability(ability.display_name + "!", ability.color)
+	Sounds.play(&"ability")
 	_shake_camera(0.7)
 	var target := _opponent_of(rooster)
 	match ability.kind:
@@ -621,6 +622,7 @@ func _finish_match(winner: Rooster, forced_result := -1) -> void:
 		game_state.settle_bet(last_winnings, last_reputation_change)
 	_last_bet = bet
 	_last_player_won = winner == player_rooster
+	Sounds.play(&"victory" if _last_player_won else &"defeat")
 	_show_result()
 	if not _is_test_run:
 		var save_manager := get_node_or_null("/root/SaveManager")
