@@ -20,53 +20,42 @@ func _ready() -> void:
 	panel.custom_minimum_size = Vector2(940, 520)
 	UiStyle.center(panel)
 	add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	var box := UiStyle.column(14)
 	panel.add_child(box)
-	var heading := UiStyle.label("Guia do Criador", 36, Color("ffd35a"))
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(heading)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 24)
+	close_button = UiStyle.button("Fechar (Esc)", 0, 16)
+	close_button.pressed.connect(close)
+	box.add_child(UiStyle.header("Guia do Criador", "", close_button))
+	var columns := UiStyle.row(20)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(columns)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 6)
+	var list := UiStyle.column(8)
 	columns.add_child(list)
-	var detail := VBoxContainer.new()
-	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail.add_theme_constant_override("separation", 12)
-	columns.add_child(detail)
-	_title = UiStyle.label("", 28, Color("ffd35a"))
-	_text = UiStyle.label("", 20)
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var card := UiStyle.card(UiStyle.BORDER_CREAM, 22)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(card)
+	var detail := UiStyle.column(12)
+	card.add_child(detail)
+	_title = UiStyle.label("", 24, UiStyle.GOLD)
+	_text = UiStyle.paragraph("", 17)
 	detail.add_child(_title)
 	detail.add_child(_text)
 	for i in Tutorial.topics().size():
-		var row := UiStyle.button(Tutorial.topics()[i].title, 280, 18)
+		var row := UiStyle.button(Tutorial.topics()[i].title, 260, 18)
 		row.custom_minimum_size.y = 46
-		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.toggle_mode = true
 		row.pressed.connect(select.bind(i))
 		list.add_child(row)
 		_rows.append(row)
-	var bottom := HBoxContainer.new()
-	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom.add_theme_constant_override("separation", 16)
-	box.add_child(bottom)
-	restart_button = UiStyle.button("Refazer tutorial", 240, 20)
+	restart_button = UiStyle.button("Refazer tutorial", 260, 18)
 	restart_button.pressed.connect(func() -> void: Tutorial.restart(); close())
-	close_button = UiStyle.button("Fechar (Esc)", 200, 20)
-	close_button.pressed.connect(close)
-	bottom.add_child(restart_button)
-	bottom.add_child(close_button)
+	list.add_child(UiStyle.spacer())
+	list.add_child(restart_button)
 	select(0)
 	close_button.grab_focus.call_deferred()
 
 
 func select(index: int) -> void:
 	for i in _rows.size():
-		_rows[i].set_pressed_no_signal(i == index)
+		_rows[i].theme_type_variation = &"PrimaryButton" if i == index else &""
 	_title.text = Tutorial.topics()[index].title
 	_text.text = Tutorial.topics()[index].text
 

@@ -18,34 +18,22 @@ func _ready() -> void:
 	layer = 10
 	add_to_group("modal_screen")
 	_game_state = get_node_or_null("/root/GameState")
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.5)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
-	var panel := UiStyle.panel(Color("1e1a24"), Color("8a6fb5"))
-	panel.custom_minimum_size = Vector2(760, 0)
+	add_child(UiStyle.shade())
+	var panel := UiStyle.panel(UiStyle.WOOD_800, UiStyle.PURPLE)
+	panel.custom_minimum_size = Vector2(780, 0)
 	UiStyle.center(panel)
 	add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	var box := UiStyle.column(12)
 	panel.add_child(box)
-	var title := UiStyle.label("Mercado Negro", 36, Color("d9b8ff"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	var greeting := UiStyle.label("\"Galo roubado eu pago pouco. Galo de criação, aí a conversa é outra.\"", 18, Color(1, 1, 1, 0.8))
-	greeting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(greeting)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 8)
-	box.add_child(_list)
-	_message = UiStyle.label("", 18, Color("ffe9a0"))
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_message)
-	close_button = UiStyle.button("Sair (Esc)", 200)
-	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_button = UiStyle.button("Sair (Esc)", 0, 16)
 	close_button.pressed.connect(close)
-	box.add_child(close_button)
+	box.add_child(UiStyle.header("Mercado Negro", "O único lugar que compra galo", close_button, true))
+	box.add_child(UiStyle.paragraph("\"Galo roubado eu pago pouco. Galo de criação, aí a conversa é outra.\"", 16, UiStyle.PURPLE))
+	_list = UiStyle.column(10)
+	box.add_child(_list)
+	_message = UiStyle.paragraph("", 15, UiStyle.GOLD)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_message)
 	refresh()
 	Tutorial.show_tip_once(&"market", self)
 
@@ -67,19 +55,22 @@ func refresh() -> void:
 		return
 	var now: float = _game_state.now()
 	for r: RoosterData in _game_state.owned_roosters:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var info := UiStyle.label("%s (%s, %s) — %d★" % [r.nickname, r.species.display_name, r.origin_text(), r.stars], 20)
-		info.custom_minimum_size = Vector2(420, 0)
+		var card := UiStyle.card(UiStyle.WOOD_600, 10)
+		var row := UiStyle.row(14)
+		card.add_child(row)
+		row.add_child(UiStyle.framed(UiStyle.rooster_texture(r), 56))
+		var info := UiStyle.column(0)
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_child(UiStyle.label(r.nickname, 20))
+		info.add_child(UiStyle.paragraph("%s • %s • %d★" % [r.species.display_name, r.origin_text(), r.stars], 14, UiStyle.SOFT))
 		row.add_child(info)
-		var price := UiStyle.label("R$%d" % r.sell_price(), 22, Color("b8f08a"))
-		price.custom_minimum_size = Vector2(80, 0)
+		var price := UiStyle.label("R$ %d" % r.sell_price(), 26, UiStyle.GREEN)
 		row.add_child(price)
 		var sell := UiStyle.button("Descansando" if r.is_resting(now) else "Vender", 170, 20)
 		sell.disabled = r.is_resting(now)
 		sell.pressed.connect(ask_sell.bind(r))
 		row.add_child(sell)
-		_list.add_child(row)
+		_list.add_child(card)
 
 
 func ask_sell(rooster: RoosterData) -> void:
@@ -87,26 +78,32 @@ func ask_sell(rooster: RoosterData) -> void:
 		_message.text = "%s está descansando na baia e não pode sair agora." % rooster.nickname
 		return
 	_pending = rooster
-	_confirm = UiStyle.panel(Color("120f16"), Color("d9b8ff"))
+	_confirm = UiStyle.panel(UiStyle.WOOD_800, UiStyle.PURPLE)
 	_confirm.name = "ConfirmPanel"
 	UiStyle.center(_confirm)
 	add_child(_confirm)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	var box := UiStyle.column(12)
 	_confirm.add_child(box)
-	var warn := "\nVocê vai ficar sem galo." if _game_state.owned_roosters.size() == 1 else ""
-	box.add_child(UiStyle.label("Vender %s por R$%d?%s" % [rooster.nickname, rooster.sell_price(), warn], 22))
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
+	var frame := UiStyle.framed(UiStyle.rooster_texture(rooster), 96, UiStyle.PURPLE)
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(frame)
+	var q := UiStyle.label("Vender %s por R$%d?" % [rooster.nickname, rooster.sell_price()], 24, UiStyle.GOLD)
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(q)
+	var warn := "Você vai ficar sem galo." if _game_state.owned_roosters.size() == 1 else ""
+	var note := UiStyle.paragraph(("Não dá para desfazer. " + warn).strip_edges(), 15)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(note)
+	var row := UiStyle.row(14, BoxContainer.ALIGNMENT_CENTER)
 	box.add_child(row)
-	var yes := UiStyle.button("Sim", 150)
+	var no := UiStyle.button("Cancelar", 170, 20)
+	var yes := UiStyle.button("Vender", 170, 20, "DangerButton")
 	yes.name = "Yes"
-	var no := UiStyle.button("Não", 150)
-	row.add_child(yes)
 	row.add_child(no)
+	row.add_child(yes)
 	yes.pressed.connect(confirm_sell)
 	no.pressed.connect(cancel_confirm)
+	no.grab_focus.call_deferred()
 
 
 func is_confirming() -> bool:

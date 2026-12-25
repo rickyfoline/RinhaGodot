@@ -7,6 +7,8 @@ extends Node3D
 signal message(text: String)
 ## A missão acabou: mission, texto da recompensa.
 signal finished(mission: MissionData, reward: String)
+## O prazo da encomenda acabou.
+signal time_up(mission: MissionData)
 
 const COLLECT_RADIUS := 1.2
 const DELIVER_RADIUS := 3.0
@@ -133,6 +135,7 @@ func _physics_process(delta: float) -> void:
 			refresh_signs()
 			Sounds.play(&"error")
 			message.emit("As %s esfriaram! Pegue outras em: %s." % [mission.item_name_plural, mission.giver])
+			time_up.emit(mission)
 
 
 func _collect(index: int) -> void:

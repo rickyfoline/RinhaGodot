@@ -161,6 +161,9 @@ func _ready() -> void:
 	if info != "":
 		hud.set_fight_info(info)
 	hud.go_to_world_pressed.connect(_on_go_to_world)
+	hud.see_missions_pressed.connect(func() -> void:
+		Hub.open_missions_on_arrival = true
+		_on_go_to_world())
 	hud.ability_pressed.connect(func(slot: int) -> void: try_activate_ability(player_rooster, slot))
 	hud.ability_chosen.connect(_on_ability_chosen)
 	hud.next_match_pressed.connect(_on_next_match)

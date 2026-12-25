@@ -4,7 +4,7 @@ extends Control
 ## encosta na borda apontando o lado certo.
 
 const MARGIN := Vector2(70, 90)
-const COLOR := Color("ffd35a")
+const COLOR := UiStyle.GOLD
 
 ## Alvo no mundo. Vector3.INF = escondido.
 var target := Vector3.INF

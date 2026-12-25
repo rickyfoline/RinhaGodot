@@ -128,6 +128,8 @@ func _init() -> void:
 	hub.missions.time_left = 0.05
 	await _frames(10)
 	_check(not MissionLog.is_started() and MissionLog.active() == lunch, "esfriou: volta a pegar no Buteco")
+	_check(hub.overlay is ModalCard, "aviso de prazo acabado")
+	await _close_overlay()
 	await _talk("Buteco do Zé")
 	_check(MissionLog.is_started(), "pega outras marmitas")
 	var money_before: int = gs.money

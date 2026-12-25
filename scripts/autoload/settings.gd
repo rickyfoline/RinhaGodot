@@ -11,6 +11,8 @@ var sfx_volume: float = 0.8
 var fullscreen: bool = false
 ## Índice em RESOLUTIONS (janela).
 var resolution_index: int = 0
+## Mostrar as dicas de primeira vez (o Guia continua sempre disponível).
+var tips: bool = true
 
 
 func _ready() -> void:
@@ -25,6 +27,7 @@ func load_settings() -> void:
 	music_volume = clampf(float(cfg.get_value("audio", "music", music_volume)), 0.0, 1.0)
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx", sfx_volume)), 0.0, 1.0)
 	fullscreen = bool(cfg.get_value("video", "fullscreen", fullscreen))
+	tips = bool(cfg.get_value("help", "tips", tips))
 	resolution_index = clampi(int(cfg.get_value("video", "resolution", resolution_index)), 0, RESOLUTIONS.size() - 1)
 
 
@@ -34,6 +37,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("video", "resolution", resolution_index)
+	cfg.set_value("help", "tips", tips)
 	cfg.save(PATH)
 
 

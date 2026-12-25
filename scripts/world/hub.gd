@@ -12,6 +12,8 @@ extends Node3D
 ## Onde o jogador aparece quando a cena abre (&"start", &"coop" ou &"arena").
 ## A arena preenche isto antes de voltar ao mundo.
 static var spawn_point: StringName = &"start"
+## Voltando da arena pelo botão "Ver serviços": abre o Quadro ao chegar.
+static var open_missions_on_arrival := false
 
 const ARENA_SCENE := "res://scenes/combat/match_arena.tscn"
 
@@ -77,6 +79,9 @@ func _ready() -> void:
 	_ensure_game_started()
 	_build_world()
 	var arrived_at_coop := spawn_point == &"coop"
+	if open_missions_on_arrival:
+		open_missions_on_arrival = false
+		open_missions.call_deferred()
 	_place_player()
 	player.interactable_changed.connect(hud.show_prompt)
 	player.drop_handler = _on_player_drop
@@ -122,6 +127,7 @@ func _start_missions() -> void:
 	add_child(missions)
 	missions.message.connect(hud.toast)
 	missions.finished.connect(_on_mission_finished)
+	missions.time_up.connect(_on_mission_time_up)
 	missions.setup(player, giver_positions)
 	hud.waypoint.player = player
 	hud.skip_tutorial_pressed.connect(Tutorial.skip)
@@ -271,7 +277,35 @@ func accept_mission(mission: MissionData) -> void:
 
 func _on_mission_finished(mission: MissionData, reward: String) -> void:
 	_autosave()
-	_say.call_deferred(mission.giver, mission.done_line, "Missão completa! %s" % reward)
+	_show_mission_done.call_deferred(mission, reward)
+
+
+func _show_mission_done(mission: MissionData, reward: String) -> void:
+	if is_screen_open():
+		return
+	var card := ModalCard.new()
+	card.speaker = "Serviço feito!"
+	card.text = "%s\n%s: \"%s\"" % [mission.title, mission.giver, mission.done_line]
+	card.image = load("res://art/ui/icons/trophy.png")
+	card.rewards = [["coin", "+R$ %d" % mission.reward_money, UiStyle.GREEN],
+		["star", "%+d" % mission.reward_reputation, UiStyle.GOLD]]
+	card.highlight = "Missão completa! %s" % reward
+	card.footnote = "Disponível de novo em %s" % UiStyle.clock(roundi(mission.cooldown))
+	card.choices = [["Continuar", Callable()]]
+	_open_overlay(card)
+
+
+func _on_mission_time_up(mission: MissionData) -> void:
+	if is_screen_open():
+		return
+	var card := ModalCard.new()
+	card.speaker = "O prazo acabou"
+	card.text = "As %s esfriaram antes de chegar. Nada se perde: pegue outras com %s." % [mission.item_name_plural, mission.giver]
+	card.accent = UiStyle.RED
+	card.image = load("res://art/ui/icons/envelope.png") if ResourceLoader.exists("res://art/ui/icons/envelope.png") \
+		else load("res://art/ui/icons/notebook.png")
+	card.choices = [["Fechar", Callable()]]
+	_open_overlay(card)
 
 
 # --- Pegar e soltar (Fase 2) -------------------------------------------------

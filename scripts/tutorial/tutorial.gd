@@ -125,7 +125,8 @@ static func mark_seen(id: StringName) -> void:
 
 ## Mostra o assunto do guia como dica, só na primeira vez. O cartão vira filho de `parent`.
 static func show_tip_once(id: StringName, parent: Node) -> TipCard:
-	if has_seen(id):
+	var settings := parent.get_node_or_null("/root/Settings")
+	if has_seen(id) or (settings and not settings.tips):
 		return null
 	for topic in topics():
 		if topic.id == id:

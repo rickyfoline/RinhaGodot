@@ -19,21 +19,14 @@ func _ready() -> void:
 	var money_hud := get_node_or_null("/root/MoneyHud")
 	if money_hud:
 		money_hud.visible = false
-	var bg := ColorRect.new()
-	bg.color = Color("5d8a3c")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	var stripes := ColorRect.new()
-	stripes.color = Color("b98a57")
-	stripes.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	stripes.offset_top = -140
-	add_child(stripes)
+	add_child(MenuBackdrop.new())
+	add_child(UiStyle.shade(0.5))
 
 	_cards_root = VBoxContainer.new()
 	_cards_root.add_theme_constant_override("separation", 12)
 	UiStyle.center(_cards_root)
 	add_child(_cards_root)
-	var title := UiStyle.label("Quem é você?", 44, Color("ffd35a"))
+	var title := UiStyle.label("Quem é você?", 40, UiStyle.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cards_root.add_child(title)
 	var row := HBoxContainer.new()
@@ -52,7 +45,8 @@ func _ready() -> void:
 
 
 func _make_card(option: CharacterOption) -> Control:
-	var card := UiStyle.panel(Color("3b2616"), Color("c9a46a"), 18)
+	var recommended := option.starter_species != null
+	var card := UiStyle.panel(UiStyle.WOOD_800, UiStyle.GOLD if recommended else UiStyle.BORDER_CREAM, 18)
 	card.name = String(option.id)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -87,19 +81,25 @@ func _make_card(option: CharacterOption) -> Control:
 	vp.add_child(cam)
 	cam.look_at_from_position(Vector3(0, 1.0, 3.4), Vector3(0, 0.85, 0))
 
-	var name_label := UiStyle.label(option.display_name, 34, Color("ffd35a"))
+	var name_label := UiStyle.label(option.display_name, 30, UiStyle.GOLD)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(name_label)
-	var tag := UiStyle.label(option.tagline, 18, Color("fff2c0"))
+	var tag := UiStyle.paragraph(option.tagline, 15, UiStyle.CREAM, 300)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tag.custom_minimum_size = Vector2(300, 0)
 	box.add_child(tag)
-	var rooster := "Galo: %s" % option.starter_nickname if option.starter_species else "Sem galo (precisa roubar)"
-	var stats := UiStyle.label("R$%d  •  Reputação %d\n%s" % [option.starting_money, option.starting_reputation, rooster], 20)
-	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(stats)
-	var pick := UiStyle.button("Escolher", 220)
+	var pills := UiStyle.row(10, BoxContainer.ALIGNMENT_CENTER)
+	for entry in [["coin", "R$ %d" % option.starting_money, UiStyle.GREEN], ["star", str(option.starting_reputation), UiStyle.GOLD]]:
+		var pill := UiStyle.pill(entry[0], entry[2])
+		(pill.find_child("Value", true, false) as Label).text = entry[1]
+		pills.add_child(pill)
+	box.add_child(pills)
+	var rooster := "Começa com o galo %s" % option.starter_nickname if recommended else "Precisa roubar o primeiro galo"
+	for label: Label in [UiStyle.paragraph(rooster, 15),
+			UiStyle.eyebrow("Recomendado para começar" if recommended else "Mais difícil",
+				UiStyle.GREEN if recommended else UiStyle.ORANGE)]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(label)
+	var pick := UiStyle.button("Escolher", 260, 22, "PrimaryButton" if recommended else "")
 	pick.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pick.pressed.connect(choose.bind(option))
 	box.add_child(pick)
@@ -125,19 +125,17 @@ func choose(option: CharacterOption) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 18)
 	_intro.add_child(box)
-	var title := UiStyle.label(option.display_name, 44, Color("ffd35a"))
+	var title := UiStyle.label(option.display_name, 40, UiStyle.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var text := UiStyle.label(option.intro_text, 22)
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(700, 0)
+	var text := UiStyle.paragraph(option.intro_text, 18, UiStyle.CREAM, 700)
 	box.add_child(text)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 18)
 	box.add_child(row)
 	var back := UiStyle.button("Voltar", 200)
-	var go := UiStyle.button("Começar", 200)
+	var go := UiStyle.button("Começar", 240, 22, "PrimaryButton")
 	row.add_child(back)
 	row.add_child(go)
 	back.pressed.connect(back_to_cards)

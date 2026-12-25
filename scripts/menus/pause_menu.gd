@@ -12,6 +12,7 @@ var _box: VBoxContainer
 var _options: OptionsPanel
 var resume_button: Button
 var guide_button: Button
+var missions_button: Button
 
 
 func _ready() -> void:
@@ -22,25 +23,30 @@ func _ready() -> void:
 	_root.visible = false
 	add_child(_root)
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.55)
+	shade.color = UiStyle.SCRIM
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(shade)
-	var panel := UiStyle.panel()
+	var panel := UiStyle.panel(UiStyle.WOOD_800, UiStyle.BORDER_CREAM, 22)
 	UiStyle.center(panel)
 	_root.add_child(panel)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 14)
 	panel.add_child(_box)
-	var title := UiStyle.label("Pausa", 48, Color("ffd35a"))
+	var title := UiStyle.label("Pausa", 40, UiStyle.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(title)
-	resume_button = UiStyle.button("Retomar")
+	resume_button = UiStyle.button("Retomar", 260, 22, "PrimaryButton")
+	missions_button = UiStyle.button("Missões (M)")
+	missions_button.pressed.connect(_open_missions)
 	guide_button = UiStyle.button("Guia do Criador")
 	guide_button.pressed.connect(_open_guide)
 	var options_button := UiStyle.button("Opções")
 	var quit_button := UiStyle.button("Sair para o menu")
-	for b in [resume_button, guide_button, options_button, quit_button]:
+	for b in [resume_button, missions_button, guide_button, options_button, quit_button]:
 		_box.add_child(b)
+	var saved := UiStyle.paragraph("Jogo salvo automaticamente", 13, UiStyle.SOFT)
+	saved.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_box.add_child(saved)
 	resume_button.pressed.connect(resume)
 	options_button.pressed.connect(_open_options)
 	quit_button.pressed.connect(quit_to_menu)
@@ -71,7 +77,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## O Quadro só existe no mundo (não no meio da luta).
+func _open_missions() -> void:
+	var hub := get_tree().current_scene as Hub
+	resume()
+	if hub:
+		hub.open_missions()
+
+
 func open() -> void:
+	missions_button.visible = get_tree().current_scene is Hub
 	_root.visible = true
 	get_tree().paused = true
 	resume_button.grab_focus.call_deferred()

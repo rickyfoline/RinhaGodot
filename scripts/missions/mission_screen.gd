@@ -6,12 +6,15 @@ signal closed
 ## Aceitou ou abandonou: o mundo recria os objetos.
 signal mission_changed
 
+const GIVER_PORTRAITS := {"Dona Cida": "cida", "Seu Tonho": "tonho", "Juvenal": "juvenal", "Nhá Rosa": "rosa"}
+
 var _list: VBoxContainer
+var _portrait: TextureRect
 var _title: Label
 var _giver: Label
 var _description: Label
 var _objective: Label
-var _reward: Label
+var _rewards: HBoxContainer
 var _status: Label
 var _buttons := {}   # id → Button
 var _selected: MissionData
@@ -24,50 +27,59 @@ func _ready() -> void:
 	layer = 10
 	add_to_group("modal_screen")
 	add_child(UiStyle.shade())
-	var panel := UiStyle.panel(Color("3b2616"), Color("ffd35a"))
-	panel.custom_minimum_size = Vector2(940, 520)
+	var panel := UiStyle.panel()
+	panel.custom_minimum_size = Vector2(980, 540)
 	UiStyle.center(panel)
 	add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	var box := UiStyle.column(14)
 	panel.add_child(box)
-	var heading := UiStyle.label("Quadro de Serviços", 36, Color("ffd35a"))
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(heading)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 24)
+	close_button = UiStyle.button("Fechar (Esc)", 0, 16)
+	close_button.pressed.connect(close)
+	box.add_child(UiStyle.header("Quadro de Serviços",
+		"Ganhe dinheiro sem precisar lutar. Cada serviço volta 5 minutos depois de concluído.", close_button))
+	var columns := UiStyle.row(20)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(columns)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 6)
+	_list = UiStyle.column(8)
 	columns.add_child(_list)
-	var detail := VBoxContainer.new()
-	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail.add_theme_constant_override("separation", 12)
-	columns.add_child(detail)
-	_title = UiStyle.label("", 28, Color("ffd35a"))
-	_giver = UiStyle.label("", 18, Color("fff2c0"))
-	_description = UiStyle.label("", 20)
-	_objective = UiStyle.label("", 18, Color("9fd3ff"))
-	_reward = UiStyle.label("", 20, Color("8be673"))
-	_status = UiStyle.label("", 18, Color("ffe9a0"))
-	for label: Label in [_title, _giver, _description, _objective, _reward, _status]:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		detail.add_child(label)
-	var bottom := HBoxContainer.new()
-	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom.add_theme_constant_override("separation", 16)
-	box.add_child(bottom)
-	action_button = UiStyle.button("Aceitar", 240, 22)
+	var card := UiStyle.card(UiStyle.BORDER_CREAM, 22)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(card)
+	var detail := UiStyle.column(12)
+	card.add_child(detail)
+	var who := UiStyle.row(14)
+	detail.add_child(who)
+	var frame := UiStyle.framed(null, 70)
+	_portrait = frame.get_child(0)
+	who.add_child(frame)
+	var names := UiStyle.column(0)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.add_child(names)
+	_title = UiStyle.paragraph("", 24, UiStyle.GOLD)
+	_title.add_theme_font_override("font", UiStyle.title_font())
+	_giver = UiStyle.paragraph("", 15, UiStyle.SOFT)
+	names.add_child(_title)
+	names.add_child(_giver)
+	_description = UiStyle.paragraph("", 17)
+	_objective = UiStyle.paragraph("", 15, UiStyle.BLUE)
+	_rewards = UiStyle.row(10)
+	_status = UiStyle.paragraph("", 14, UiStyle.ORANGE)
+	for node: Control in [_description, _objective, _rewards, _status]:
+		detail.add_child(node)
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail.add_child(fill)
+	action_button = UiStyle.button("Aceitar", 240, 22, "PrimaryButton")
 	action_button.pressed.connect(_on_action)
-	close_button = UiStyle.button("Fechar (Esc)", 200, 22)
-	close_button.pressed.connect(close)
-	bottom.add_child(action_button)
-	bottom.add_child(close_button)
+	action_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	detail.add_child(action_button)
 	for mission in MissionLog.catalog():
-		var row := UiStyle.button("", 390, 18)
+		var row := UiStyle.button("", 390, 17)
+		row.custom_minimum_size.y = 54
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.toggle_mode = true
+		row.add_theme_stylebox_override("pressed", UiStyle.box(UiStyle.WOOD_600, UiStyle.GOLD, 3, 16, 14, 0))
+		row.add_theme_color_override("font_pressed_color", UiStyle.GOLD)
 		row.pressed.connect(select.bind(mission))
 		_list.add_child(row)
 		_buttons[mission.id] = row
@@ -108,17 +120,20 @@ func refresh() -> void:
 	var m := _selected
 	var state := MissionLog.state_of(m)
 	_title.text = m.title
-	_giver.text = "Quem pede: %s%s" % [m.giver, "  •  feita %d×" % MissionLog.times_done(m) if MissionLog.times_done(m) > 0 else ""]
+	_giver.text = "Pedido de %s%s" % [m.giver, "  •  feita %d×" % MissionLog.times_done(m) if MissionLog.times_done(m) > 0 else ""]
+	_portrait.texture = UiStyle.portrait_texture(GIVER_PORTRAITS.get(m.giver, "vendor"))
 	_description.text = m.description
 	_objective.text = MissionLog.objective_text() if state == MissionLog.State.ACTIVE else \
 		("Prazo: %d segundos" % roundi(m.time_limit) if m.time_limit > 0.0 else "Sem prazo")
-	_reward.text = "Recompensa: %s" % m.reward_text()
+	_fill_rewards(m)
 	_status.text = ""
 	action_button.disabled = false
 	action_button.text = "Aceitar"
+	action_button.theme_type_variation = &"PrimaryButton"
 	match state:
 		MissionLog.State.ACTIVE:
 			action_button.text = "Abandonar"
+			action_button.theme_type_variation = &"DangerButton"
 		MissionLog.State.COOLDOWN:
 			action_button.disabled = true
 			_status.text = "Serviço feito. Volta em %s." % UiStyle.clock(MissionLog.cooldown_left(m))
@@ -126,6 +141,19 @@ func refresh() -> void:
 			if MissionLog.active():
 				action_button.disabled = true
 				_status.text = "Termine ou abandone \"%s\" antes." % MissionLog.active().title
+
+
+func _fill_rewards(mission: MissionData) -> void:
+	for child in _rewards.get_children():
+		_rewards.remove_child(child)
+		child.queue_free()
+	var rewards := [["coin", "R$ %d" % mission.reward_money, UiStyle.GREEN], ["star", "%+d" % mission.reward_reputation, UiStyle.GOLD]]
+	if mission.reward_item != &"" and mission.reward_item_amount > 0:
+		rewards.append(["corn", "+%d" % mission.reward_item_amount, UiStyle.CREAM])
+	for reward in rewards:
+		var pill := UiStyle.pill(reward[0], reward[2])
+		(pill.find_child("Value", true, false) as Label).text = reward[1]
+		_rewards.add_child(pill)
 
 
 func _on_action() -> void:
