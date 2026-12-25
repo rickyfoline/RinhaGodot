@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MissionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"hot_lunch"
+title = "Marmita quente"
+giver = "Buteco do Zé"
+description = "Pegue as 4 marmitas no Buteco e entregue aos 4 vizinhos do Bairro antes que esfriem."
+offer_line = "Quatro marmitas pro Bairro, e freguês não gosta de comida fria. Topa a corrida?"
+done_line = "Chegou tudo quentinho! O Zé manda o pagamento."
+kind = 2
+item_name = "marmita"
+item_name_plural = "marmitas"
+item_visual = &"lunch"
+visit_givers = PackedStringArray("Dona Cida", "Seu Tonho", "Nhá Rosa", "Juvenal")
+time_limit = 45.0
+return_to_giver = false
+reward_money = 20
+reward_reputation = 2
+order = 4

@@ -17,7 +17,8 @@ static func label(text: String, size: int, color := Color.WHITE) -> Label:
 static func button(text: String, width := 260.0, size := 24) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.name = text.validate_node_name()
+	if text != "":
+		b.name = text.validate_node_name()
 	b.custom_minimum_size = Vector2(width, 54)
 	b.add_theme_font_size_override("font_size", size)
 	return b
@@ -39,3 +40,16 @@ static func center(control: Control) -> void:
 	control.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	control.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	control.grow_vertical = Control.GROW_DIRECTION_BOTH
+
+
+## Fundo escuro atrás de uma tela aberta.
+static func shade(alpha := 0.45) -> ColorRect:
+	var rect := ColorRect.new()
+	rect.color = Color(0, 0, 0, alpha)
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	return rect
+
+
+## Segundos como "4:05".
+static func clock(seconds: int) -> String:
+	return "%d:%02d" % [seconds / 60, seconds % 60]

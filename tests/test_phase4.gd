@@ -16,6 +16,7 @@ func _check(ok: bool, what: String) -> void:
 func _init() -> void:
 	await process_frame
 	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
+	Tutorial.enabled = false  # sem cartões de dica no meio do teste
 	var BM := BattleManager
 	_check(BM.match_result_for(true, true) == BM.MatchResult.WIN_KNOCKOUT, "vitória por nocaute")
 	_check(BM.match_result_for(true, false) == BM.MatchResult.WIN_POINTS, "vitória por pontos")
@@ -41,7 +42,7 @@ func _init() -> void:
 	_check(bm.enemy_rooster.display_name() == "Tião Espora", "oponente vem do OpponentProfile")
 	_check(bm.enemy_ability.kind == AbilityData.Kind.BLEED, "habilidade do oponente é a do perfil")
 	bm._on_ability_chosen(2)  # Fúria
-	bm._on_bet_confirmed(0)
+	bm._on_fight_confirmed()
 	await create_timer(1.2).timeout
 	_check(is_equal_approx(bm.player_rooster.current_mana, 30.0) or bm.player_rooster.current_mana > 30.0,
 		"3 estrelas = luta começa com 30 de mana (mana %.0f)" % bm.player_rooster.current_mana)
@@ -87,7 +88,7 @@ func _init() -> void:
 	root.add_child(arena)
 	await process_frame
 	bm._on_ability_chosen(1)
-	bm._on_bet_confirmed(0)
+	bm._on_fight_confirmed()
 	var done := [false]
 	bm.match_finished.connect(func(_w: Rooster, _r: int) -> void: done[0] = true)
 	var frames := 0

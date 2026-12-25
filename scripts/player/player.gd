@@ -111,6 +111,16 @@ func pick_up(item: Grabbable) -> void:
 	carried_changed.emit(item)
 
 
+## Tira o objeto dos braços sem soltar no chão (quem chama decide o que fazer com ele).
+func take_carried() -> Grabbable:
+	var item := carrying
+	carrying = null
+	animator.carry_pose = false
+	if item:
+		carried_changed.emit(null)
+	return item
+
+
 ## Solta o objeto. Se o drop_handler cuidar dele (ex.: guardou), ele não cai no chão.
 func drop_carried() -> void:
 	if carrying == null:

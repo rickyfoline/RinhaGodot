@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TutorialStep" format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial/tutorial_step.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+event = &"feed_sack"
+target = &"feed_sack"
+title = "Comida de graça"
+text = "Siga o marcador até o saco de ração e aperte E para guardar no Bolso."
+order = 3

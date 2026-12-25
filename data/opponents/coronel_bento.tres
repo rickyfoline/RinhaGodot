@@ -7,6 +7,7 @@
 [resource]
 script = ExtResource("2_c1v2s")
 display_name = "Coronel Bento"
+prize_money = 40
 species = ExtResource("3_2oswa")
 ability = ExtResource("1_tsx6v")
 ai_level = 2

@@ -2,7 +2,7 @@ extends SceneTree
 ## Teste de galos únicos, criação e venda:
 ##   godot --headless --path . --script res://tests/test_breeding.gd
 ## Atributos sorteados e 1–2 habilidades, as 2 habilidades na luta (teclas 1 e 2),
-## aposta 0 sem desgaste, 2 baias, descanso de 10 min, ovo e Mercado Negro.
+## treino sem desgaste, 2 baias, descanso de 10 min, ovo e Mercado Negro.
 
 var _failures := 0
 
@@ -21,6 +21,7 @@ func _frames(n: int) -> void:
 func _init() -> void:
 	await process_frame
 	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
+	Tutorial.enabled = false  # sem cartões de dica no meio do teste
 	var gs: Node = root.get_node("GameState")
 	gs.reset_new_game()
 	var caipira := load("res://data/species/caipira.tres") as RoosterSpecies
@@ -61,9 +62,9 @@ func _init() -> void:
 	await _frames(5)
 	var bm := arena.get_node("BattleManager") as BattleManager
 	bm._is_test_run = true
-	_check(bm._betting and bm.hud.bet_panel != null, "sem escolha de habilidade: a luta abre direto na aposta")
+	_check(bm._previewing and bm.hud.fight_card != null, "sem escolha de habilidade: a luta abre direto no cartão")
 	_check(bm.hud.ability_button.text.begins_with("1") and bm.hud.ability_button_2.text.begins_with("2"), "botões '1 • Fúria' e '2 • Esporada'")
-	bm._on_bet_confirmed(0)
+	bm._on_fight_confirmed(true)
 	await create_timer(1.3).timeout
 	_check(bm.player_slots.size() == 2 and bm.hud.ability_button_2.visible, "HUD mostra as 2 habilidades do galo")
 	bm.player_rooster.set_mana(100.0)
@@ -80,7 +81,7 @@ func _init() -> void:
 	bm._unhandled_input(key2)
 	_check(bm.enemy_rooster.status.has_status(&"bleed"), "tecla 2 usa Esporada na mesma luta")
 	_check(is_equal_approx(bm.player_rooster.current_mana, 30.0), "Esporada gasta 70 de mana")
-	# Aposta 0: não desgasta nem gasta saciedade.
+	# Treino: não desgasta nem gasta saciedade.
 	two.tiredness = 0.0
 	two.wear = 0.0
 	two.satiety = 100.0
@@ -88,7 +89,7 @@ func _init() -> void:
 	bm.player_rooster.current_fatigue = 30.0
 	bm._wins = {bm.player_rooster: 2, bm.enemy_rooster: 0}
 	bm._finish_match(bm.player_rooster)
-	_check(two.tiredness == 0.0 and two.wear == 0.0 and two.satiety == 100.0, "luta com aposta 0 não deixa cansaço, desgaste nem fome")
+	_check(two.tiredness == 0.0 and two.wear == 0.0 and two.satiety == 100.0, "treino não deixa cansaço, desgaste nem fome")
 	arena.queue_free()
 	await _frames(3)
 

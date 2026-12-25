@@ -7,6 +7,7 @@
 [resource]
 script = ExtResource("2_pqn3p")
 display_name = "Zé do Brejo"
+prize_money = 15
 species = ExtResource("3_n0vpr")
 ability = ExtResource("1_lhdf5")
 ai_level = 0

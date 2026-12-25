@@ -92,7 +92,7 @@ func _build_characters() -> void:
 	heir.id = &"heir"
 	heir.display_name = "Herdeiro"
 	heir.tagline = "Filho de criador. Herdou um galo e um troco."
-	heir.intro_text = "Seu avô criava galos de briga no interior. Quando ele se foi, sobrou para você o quintal, o Carijó e R$50 no bolso.\n\nNa Fazenda tem rinha toda semana. Cuide do galo, aposte com juízo e faça o nome da família de novo."
+	heir.intro_text = "Seu avô criava galos de briga no interior. Quando ele se foi, sobrou para você o quintal, o Carijó e R$50 no bolso.\n\nNa Fazenda tem rinha toda semana. Cuide do galo, ajude a vizinhança quando faltar dinheiro e faça o nome da família de novo."
 	heir.character_type = 1
 	heir.look = load("res://data/characters/looks/heir_look.tres")
 	heir.starting_money = 50

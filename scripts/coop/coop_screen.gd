@@ -61,6 +61,7 @@ func _ready() -> void:
 	close_button.pressed.connect(close)
 	box.add_child(close_button)
 	refresh()
+	Tutorial.show_tip_once(&"coop", self)
 
 
 func _process(delta: float) -> void:

@@ -47,6 +47,7 @@ func _ready() -> void:
 	close_button.pressed.connect(close)
 	box.add_child(close_button)
 	refresh()
+	Tutorial.show_tip_once(&"market", self)
 
 
 func _unhandled_input(event: InputEvent) -> void:

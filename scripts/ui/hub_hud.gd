@@ -55,8 +55,12 @@ func _ready() -> void:
 	_help.offset_right = -16
 	_help.offset_top = 16
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_help.text = "WASD andar • Shift correr • Espaço pular\nE interagir • Botão direito gira a câmera • Roda zoom"
+	_help.text = "WASD andar • Shift correr • Espaço pular\nE interagir • Botão direito gira a câmera • M missões • H guia"
 	add_child(_help)
+
+	waypoint = WaypointMarker.new()
+	add_child(waypoint)
+	_build_trackers()
 
 
 func _make_label(size: int, color: Color) -> Label:
@@ -66,6 +70,77 @@ func _make_label(size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_outline_color", Color("1a1008"))
 	label.add_theme_constant_override("outline_size", 8)
 	return label
+
+
+# --- Tutorial e missão ativa -------------------------------------------------------
+
+## Aperta "Pular tutorial".
+signal skip_tutorial_pressed
+
+var waypoint: WaypointMarker
+var tutorial_panel: PanelContainer
+var mission_panel: PanelContainer
+var _tutorial_title: Label
+var _tutorial_text: Label
+var _mission_title: Label
+var _mission_text: Label
+
+
+## Coluna da direita: passo do tutorial em cima e missão ativa embaixo.
+func _build_trackers() -> void:
+	var column := VBoxContainer.new()
+	column.name = "Trackers"
+	column.add_theme_constant_override("separation", 10)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	column.offset_left = -376
+	column.offset_right = -16
+	column.offset_top = 72
+	tutorial_panel = _tracker(column, Color("ffd35a"))
+	_tutorial_title = tutorial_panel.find_child("Title", true, false)
+	_tutorial_text = tutorial_panel.find_child("Text", true, false)
+	var skip := UiStyle.button("Pular tutorial", 150, 15)
+	skip.custom_minimum_size.y = 32
+	skip.focus_mode = Control.FOCUS_NONE  # Espaço pula no jogo, não aperta o botão.
+	skip.size_flags_horizontal = Control.SIZE_SHRINK_END
+	skip.pressed.connect(func() -> void: skip_tutorial_pressed.emit())
+	_tutorial_text.get_parent().add_child(skip)
+	mission_panel = _tracker(column, Color("8be673"))
+	_mission_title = mission_panel.find_child("Title", true, false)
+	_mission_text = mission_panel.find_child("Text", true, false)
+
+
+func _tracker(parent: Control, accent: Color) -> PanelContainer:
+	var panel := UiStyle.panel(Color(0.1, 0.07, 0.04, 0.85), accent, 14)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(box)
+	for entry in [["Title", 20, accent], ["Text", 17, Color.WHITE]]:
+		var label := UiStyle.label("", entry[1], entry[2])
+		label.name = entry[0]
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(label)
+	parent.add_child(panel)
+	panel.hide()
+	return panel
+
+
+func show_tutorial_step(step: TutorialStep, number: int, total: int) -> void:
+	tutorial_panel.visible = step != null
+	if step:
+		_tutorial_title.text = "%s  (%d/%d)" % [step.title, number, total]
+		_tutorial_text.text = step.text
+
+
+## seconds < 0 = missão sem prazo correndo.
+func show_mission(mission: MissionData, objective: String, seconds := -1) -> void:
+	mission_panel.visible = mission != null
+	if mission:
+		_mission_title.text = mission.title
+		_mission_text.text = objective + ("\nTempo: %s" % UiStyle.clock(seconds) if seconds >= 0 else "")
 
 
 ## Texto fixo enquanto o jogador carrega algo ("E: Soltar ..."); vazio = usa o alvo.

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTopic" format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial/guide_topic.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"health_bars"
+title = "Vida, mana e fadiga"
+text = "Barra verde: vida. Recupera só uma parte entre os rounds.
+
+Barra azul: mana. Enche com o tempo e mais rápido quando o galo acerta.
+
+Barra laranja: fadiga. Se encher, seu galo desiste e você perde de pé."
+order = 3

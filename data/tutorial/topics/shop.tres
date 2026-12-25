@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTopic" format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial/guide_topic.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"shop"
+title = "Loja Agro"
+text = "Ração cuida da fome e Vitamina tira o cansaço.
+
+A Pimenta é para a luta: aperte F entre os rounds para dar mais Força.
+
+Vir à loja não apaga o progresso da arena."
+order = 5

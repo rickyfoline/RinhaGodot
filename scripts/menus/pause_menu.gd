@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Pausa (autoload "PauseMenu"): Esc ou P no mundo ou na luta.
-## Retomar, Opções e Sair para o menu (salva antes; na luta em andamento, a aposta volta).
+## Retomar, Guia do Criador, Opções e Sair para o menu (salva antes; luta em andamento não conta).
 ## Não abre por cima de telas como galinheiro e loja (grupo "modal_screen"), que usam o Esc para fechar.
 
 const MAIN_MENU := "res://ui/main_menu.tscn"
@@ -11,6 +11,7 @@ var _root: Control
 var _box: VBoxContainer
 var _options: OptionsPanel
 var resume_button: Button
+var guide_button: Button
 
 
 func _ready() -> void:
@@ -34,9 +35,11 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(title)
 	resume_button = UiStyle.button("Retomar")
+	guide_button = UiStyle.button("Guia do Criador")
+	guide_button.pressed.connect(func() -> void: _root.add_child(GuideScreen.new()))
 	var options_button := UiStyle.button("Opções")
 	var quit_button := UiStyle.button("Sair para o menu")
-	for b in [resume_button, options_button, quit_button]:
+	for b in [resume_button, guide_button, options_button, quit_button]:
 		_box.add_child(b)
 	resume_button.pressed.connect(resume)
 	options_button.pressed.connect(_open_options)
@@ -95,14 +98,9 @@ func _close_options() -> void:
 	_box.get_parent().visible = true
 
 
-## Sai para o menu principal. Luta em andamento: devolve a aposta. Depois salva.
+## Sai para o menu principal e salva. Luta em andamento é abandonada, sem prêmio.
 func quit_to_menu() -> void:
 	var gs := get_node_or_null("/root/GameState")
-	var scene := get_tree().current_scene
-	if gs and scene and String(scene.name) == "MatchArena":
-		var bm := scene.get_node_or_null("BattleManager")
-		if bm and not bm._match_over and gs.current_bet > 0:
-			gs.cancel_bet()
 	var save := get_node_or_null("/root/SaveManager")
 	if save and gs and gs.has_game():
 		save.save_game()

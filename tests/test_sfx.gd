@@ -14,6 +14,7 @@ func _check(ok: bool, what: String) -> void:
 func _init() -> void:
 	await process_frame
 	root.get_node("SaveManager").enabled = false
+	Tutorial.enabled = false  # sem cartões de dica no meio do teste
 	var sfx: Node = root.get_node("Sfx")
 	for id in sfx.SOUNDS:
 		var stream: AudioStream = load(sfx.SOUNDS[id])
@@ -36,7 +37,7 @@ func _init() -> void:
 	var bm := arena.get_node("BattleManager") as BattleManager
 	assert(bm != null)
 	bm._is_test_run = true
-	bm._on_bet_confirmed(0)
+	bm._on_fight_confirmed()
 	await create_timer(1.3).timeout
 	bm.enemy_rooster.take_damage(5.0, false)
 	_check(sfx.last_played == &"hit", "bicada faz som")

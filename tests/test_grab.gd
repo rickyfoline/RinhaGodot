@@ -43,6 +43,7 @@ func _make_hub() -> Hub:
 func _init() -> void:
 	await process_frame
 	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
+	Tutorial.enabled = false  # sem cartões de dica no meio do teste
 	var gs: Node = root.get_node("GameState")
 
 	# --- Herdeiro: saco de ração vai para o Bolso; o Carijó vai no colo ---

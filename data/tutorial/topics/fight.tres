@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTopic" format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial/guide_topic.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"fight"
+title = "A luta"
+text = "Seu galo ataca sozinho. Você decide a hora da habilidade: com mana suficiente, aperte 1 ou 2.
+
+Melhor de 3 rounds. Nocaute encerra a luta, e no fim do tempo vence quem tiver mais vida.
+
+Cada oponente tem um prêmio fixo. Treinar não paga, mas também não cansa o galo."
+order = 2

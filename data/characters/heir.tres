@@ -11,7 +11,7 @@ display_name = "Herdeiro"
 tagline = "Filho de criador. Herdou um galo e um troco."
 intro_text = "Seu avô criava galos de briga no interior. Quando ele se foi, sobrou para você o quintal, o Carijó e R$50 no bolso.
 
-Na Fazenda tem rinha toda semana. Cuide do galo, aposte com juízo e faça o nome da família de novo."
+Na Fazenda tem rinha toda semana. Cuide do galo, ajude a vizinhança quando faltar dinheiro e faça o nome da família de novo."
 look = ExtResource("1_m6v0n")
 starting_money = 50
 starting_reputation = 5

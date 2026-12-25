@@ -3,10 +3,10 @@ extends Resource
 ## Regras de dinheiro e reputação das lutas (GDD seção 4).
 ## Arquivo: res://data/economy/economy_rules.tres. Ajuste no Inspector.
 ##
-## Como funciona a aposta: o jogador aposta X e o oponente cobre com X.
-## O montante é 2X. No fim, o jogador recebe uma parte do montante conforme o resultado.
+## Não há apostas: cada oponente tem um prêmio fixo (OpponentProfile.prize_money) e o
+## jogador recebe uma parte dele conforme o resultado.
 
-@export_group("Pagamento (parte do montante)")
+@export_group("Pagamento (parte do prêmio)")
 ## Venceu o round decisivo por nocaute.
 @export_range(0.0, 1.0, 0.05) var payout_knockout: float = 1.0
 ## Venceu no tempo (saldo de vida).
@@ -22,14 +22,8 @@ extends Resource
 @export var reputation_loss_partial: int = 0
 @export var reputation_loss_total: int = -1
 
-@export_group("Aposta")
-## O oponente cobre a aposta: montante = aposta × este valor.
-@export var pot_multiplier: float = 2.0
-## Passo dos botões + e − da janela de aposta.
-@export var bet_step: int = 5
 
-
-## Parte do montante que o jogador recebe.
+## Parte do prêmio que o jogador recebe.
 func payout_for(result: BattleManager.MatchResult) -> float:
 	match result:
 		BattleManager.MatchResult.WIN_KNOCKOUT:
@@ -52,6 +46,6 @@ func reputation_for(result: BattleManager.MatchResult) -> int:
 	return reputation_loss_total
 
 
-## Dinheiro que volta para o jogador com uma aposta e um resultado.
-func winnings(bet: int, result: BattleManager.MatchResult) -> int:
-	return roundi(bet * pot_multiplier * payout_for(result))
+## Dinheiro que o jogador ganha contra um oponente que vale `prize_money`.
+func prize_for(prize_money: int, result: BattleManager.MatchResult) -> int:
+	return roundi(prize_money * payout_for(result))

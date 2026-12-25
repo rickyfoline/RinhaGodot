@@ -35,7 +35,7 @@ func _ready() -> void:
 	var title := UiStyle.label("Rinha de Galo", 84, Color("ffd35a"))
 	title.add_theme_constant_override("outline_size", 18)
 	_menu_box.add_child(title)
-	var subtitle := UiStyle.label("Cria, cuida e aposta no interior", 26, Color("fff2c0"))
+	var subtitle := UiStyle.label("Cria, cuida e vence no interior", 26, Color("fff2c0"))
 	_menu_box.add_child(subtitle)
 	_menu_box.add_child(Control.new())
 	var save := get_node_or_null("/root/SaveManager")

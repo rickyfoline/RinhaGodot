@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="GuideTopic" format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial/guide_topic.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"coop"
+title = "Galinheiro"
+text = "Saciedade: galo com fome bate mais fraco. Alimente com Ração de Milho.
+
+Cansaço: sai com descanso (10 minutos na baia) ou Vitamina. Desgaste nunca volta.
+
+Com 2 galos, dá para pôr um ovo no ninho.
+
+Atenção: abrir o galinheiro recomeça a arena da Luta 1."
+order = 4

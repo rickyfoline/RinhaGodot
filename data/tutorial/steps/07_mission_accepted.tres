@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TutorialStep" format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial/tutorial_step.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+event = &"mission_accepted"
+target = &"board"
+title = "Dinheiro sem briga"
+text = "Abra o Quadro de Serviços (ou aperte M) e aceite uma missão."
+order = 6

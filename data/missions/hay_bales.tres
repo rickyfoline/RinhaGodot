@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MissionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"hay_bales"
+title = "Feno no celeiro"
+giver = "Celeiro"
+description = "Vai chover e tem 3 fardos de feno espalhados pela Fazenda. Carregue todos até a porta do celeiro."
+offer_line = "Bilhete na porta: \"Pago quem guardar os 3 fardos antes da chuva. Deixo também um pouco de ração.\""
+done_line = "Os fardos estão secos. O pagamento estava debaixo do bilhete."
+kind = 1
+item_name = "fardo de feno"
+item_name_plural = "fardos de feno"
+item_visual = &"hay"
+points = PackedVector3Array(-20, 0, -30, -2.5, 0, -33, -21, 0, -23)
+return_to_giver = false
+reward_money = 16
+reward_reputation = 1
+reward_item = &"feed_corn"
+reward_item_amount = 1
+order = 5

@@ -97,6 +97,7 @@ func _ready() -> void:
 		if not shop.items.is_empty():
 			select(shop.items[0])
 	_refresh_detail()
+	Tutorial.show_tip_once(&"shop", self)
 
 
 func _unhandled_input(event: InputEvent) -> void:

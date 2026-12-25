@@ -11,6 +11,8 @@ enum AiLevel {
 }
 
 @export var display_name: String = "Oponente"
+## Prêmio cheio (vitória por nocaute). EconomyRules define a parte paga nos outros resultados.
+@export var prize_money: int = 15
 @export var species: RoosterSpecies
 @export var ability: AbilityData
 @export var ai_level: AiLevel = AiLevel.SMART
