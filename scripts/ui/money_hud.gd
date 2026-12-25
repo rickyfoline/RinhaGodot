@@ -58,8 +58,12 @@ func _on_tutorial_rewarded(amount: int) -> void:
 	reward_label = UiStyle.label("Tutorial completo! +R$%d" % amount, 24, UiStyle.GREEN)
 	_reward_panel.add_child(reward_label)
 	add_child(_reward_panel)
-	_reward_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+	# No meio, acima do aviso "E: ..." (o canto é do minimapa).
+	_reward_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_reward_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_reward_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_reward_panel.offset_top = -170
+	_reward_panel.offset_bottom = -170
 	var tween := _reward_panel.create_tween()
 	tween.tween_interval(4.0)
 	tween.tween_property(_reward_panel, "modulate:a", 0.0, 0.6)

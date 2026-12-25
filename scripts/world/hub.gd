@@ -102,12 +102,16 @@ func _process(_delta: float) -> void:
 		_refresh_carry_prompt()
 	_watch_tutorial_moves()
 	_refresh_trackers()
+	_refresh_name_tags()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_screen_open():
 		return
-	if event.is_action_pressed("missions"):
+	if event.is_action_pressed("map"):
+		hud.minimap.big = not hud.minimap.big
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("missions"):
 		open_missions()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("guide"):
@@ -130,6 +134,9 @@ func _start_missions() -> void:
 	missions.time_up.connect(_on_mission_time_up)
 	missions.setup(player, giver_positions)
 	hud.waypoint.player = player
+	hud.minimap.player = player
+	hud.minimap.missions = missions
+	hud.minimap.places = places
 	hud.skip_tutorial_pressed.connect(Tutorial.skip)
 	var gs := _game_state()
 	if gs:
@@ -184,6 +191,8 @@ func _refresh_trackers() -> void:
 	if target == Vector3.INF and step:
 		target = _tutorial_target(step.target)
 	hud.waypoint.target = target if not is_screen_open() else Vector3.INF
+	hud.minimap.target = target
+	hud.minimap.visible = not is_screen_open()
 
 
 ## Lugar do passo do tutorial: o Interactable mais perto com aquela ação.
@@ -621,53 +630,34 @@ func _flush_boxes() -> void:
 	add_child(mmi)
 
 
-func _sign(pos: Vector3, text: String, size := 64, color := Color("fff2c0")) -> Label3D:
-	var label := Label3D.new()
-	label.text = text
-	label.font_size = size
-	label.outline_size = 14
-	label.modulate = color
-	label.outline_modulate = Color("2a1a10")
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.pixel_size = 0.008 if size >= 56 else 0.006
-	label.position = pos
-	add_child(label)
-	return label
-
-
 const GRASS := Color("6fa84a")
 const DIRT := Color("b98a57")
 
-## Estradas: retângulos (x0, z0, x1, z1) de terra batida.
-const ROADS := [
-	Rect2(-1.75, -20.0, 3.5, 38.0),     # Estrada principal (quintal → fazenda)
-	Rect2(-30.0, 2.25, 60.0, 3.5),      # Rua do bairro e do comércio
-]
+## Lugares marcados no minimapa: [{"name", "pos", "kind"}].
+var places: Array[Dictionary] = []
 
 
-func _is_road(x: float, z: float) -> bool:
-	for r: Rect2 in ROADS:
-		if r.has_point(Vector2(x, z)):
-			return true
-	return false
+func _register_place(place_name: String, pos: Vector3, kind: StringName) -> void:
+	places.append({"name": place_name, "pos": pos, "kind": kind})
 
 
 func _build_ground() -> void:
 	# Chão contínuo para colidir; cubos coloridos de 2 m por cima para o visual.
+	var area := MapLayout.BOUNDS.grow(2.0)
 	var floor_shape := CollisionShape3D.new()
 	var floor_box := BoxShape3D.new()
-	floor_box.size = Vector3(80, 1, 90)
+	floor_box.size = Vector3(area.size.x + 8.0, 1, area.size.y + 8.0)
 	floor_shape.shape = floor_box
-	floor_shape.position = Vector3(0, -0.5, -5)
+	floor_shape.position = Vector3(area.get_center().x, -0.5, area.get_center().y)
 	_solids.add_child(floor_shape)
 	var tile := 2.0
-	var x := -36.0
-	while x < 36.0:
-		var z := -46.0
-		while z < 34.0:
+	var x := area.position.x
+	while x < area.end.x:
+		var z := area.position.y
+		while z < area.end.y:
 			var cx := x + tile * 0.5
 			var cz := z + tile * 0.5
-			var color := DIRT if _is_road(cx, cz) else GRASS.lerp(Color("88b858"), _rng.randf() * 0.5)
+			var color := DIRT if MapLayout.is_road(cx, cz) else GRASS.lerp(Color("88b858"), _rng.randf() * 0.5)
 			_box(Vector3(cx, -0.25, cz), Vector3(tile, 0.5, tile), color, false, 0.025)
 			z += tile
 		x += tile
@@ -731,15 +721,23 @@ const NEIGHBOR_ROOSTERS := {
 
 
 ## Galo solto no quintal do vizinho: roubar = pegar no colo e levar ao galinheiro.
-func _neighbor_rooster(pos: Vector3, owner_name: String) -> void:
+func _neighbor_rooster(lot: Dictionary, porch: Vector3) -> void:
+	var owner_name: String = lot["name"]
 	var gs := _game_state()
 	if not NEIGHBOR_ROOSTERS.has(owner_name) or (gs and gs.stolen_from.has(owner_name)):
 		return
 	var info: Array = NEIGHBOR_ROOSTERS[owner_name]
+	# Sorteio próprio de cada vizinho: mexer no mapa não muda o galo de ninguém.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(owner_name) + world_seed
 	# O mesmo RoosterData é o que o jogador leva ao roubar (atributos e visual iguais).
-	var data := RoosterData.create_random(load(info[0]), info[1], _rng, RoosterData.Origin.STOLEN)
-	var item := _carriable_rooster(data, "Roubar o galo de %s (reputação −%d)" % [owner_name, info[2]], &"steal")
-	item.position = pos
+	var data := RoosterData.create_random(load(info[0]), info[1], rng, RoosterData.Origin.STOLEN)
+	var yard: Rect2 = lot["yard"]
+	var item := _carriable_rooster(data, "Roubar o galo de %s (reputação −%d)" % [owner_name, info[2]], &"steal",
+		YardRooster.new()) as YardRooster
+	item.yard = yard
+	item.porch = porch
+	item.position = Vector3(yard.get_center().x - 3.0, 0.0, yard.get_center().y)
 	item.set_meta("steal_owner", owner_name)
 	item.pickup.set_meta("owner", owner_name)
 	item.pickup.set_meta("grabbable", item)
@@ -754,6 +752,7 @@ func _autosave() -> void:
 
 
 func _neighbor(pos: Vector3, yaw: float, name_text: String, seed: int, shirt: Color, pants: Color) -> void:
+	_name_tag(pos + Vector3(0, 2.1, 0), name_text)
 	if neighbor_look:
 		var look := neighbor_look.duplicate() as CharacterLook
 		look.shirt_color = shirt
@@ -765,8 +764,39 @@ func _neighbor(pos: Vector3, yaw: float, name_text: String, seed: int, shirt: Co
 		character.rotation.y = yaw
 		add_child(character)
 		character.look = look
-	_sign(pos + Vector3(0, 2.1, 0), name_text, 36, Color("ffffff"))
+	_register_place(name_text, pos, &"neighbor")
 	_add_giver(pos, "Conversar com %s" % name_text, &"neighbor", name_text, 1.4)
+
+
+## Nome em cima da cabeça, só quando o jogador chega perto.
+const NAME_NEAR := 4.5
+const NAME_FAR := 7.0
+var name_tags: Array[Label3D] = []
+
+
+func _name_tag(pos: Vector3, text: String) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font = UiStyle.title_font()
+	label.font_size = 40
+	label.outline_size = 14
+	label.outline_modulate = UiStyle.INK
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = 0.006
+	label.position = pos
+	label.visible = false
+	add_child(label)
+	name_tags.append(label)
+
+
+func _refresh_name_tags() -> void:
+	var from := Vector2(player.global_position.x, player.global_position.z)
+	for tag in name_tags:
+		var distance := from.distance_to(Vector2(tag.position.x, tag.position.z))
+		var alpha := clampf(inverse_lerp(NAME_FAR, NAME_NEAR, distance), 0.0, 1.0)
+		tag.visible = alpha > 0.0 and not is_screen_open()
+		tag.modulate.a = alpha
+		tag.outline_modulate.a = alpha
 
 
 ## Lugar ou pessoa que dá missão. O nome é o mesmo do campo `giver` da MissionData.
@@ -785,13 +815,13 @@ func _build_mission_board() -> void:
 	_box(pos + Vector3(0, 1.85, 0), Vector3(1.9, 0.14, 0.4), Color("b5553a"), false)
 	for note in [[-0.5, 1.45, "fff2c0"], [0.02, 1.38, "ffffff"], [0.5, 1.48, "ffe08a"], [-0.28, 1.02, "ffffff"], [0.32, 1.0, "fff2c0"]]:
 		_box(pos + Vector3(note[0], note[1], 0), Vector3(0.34, 0.3, 0.16), Color(note[2]), false)
-	_sign(pos + Vector3(0, 2.3, 0), "Quadro de Serviços", 40)
+	_register_place("Quadro de Serviços", pos, &"board")
 	_add_interactable(pos, "Ver o Quadro de Serviços", &"board", true, 1.7)
 
 
 func _build_yard() -> void:
 	# Quintal do jogador: cerca com portão, casa, galinheiro e cercadinho.
-	_sign(Vector3(0, 3.2, 17.2), "Seu Quintal", 72)
+	_register_place("Sua casa", Vector3(0, 0, 28.5), &"home")
 	_fence(Vector3(-11, 0, 17), Vector3(-2, 0, 17))
 	_fence(Vector3(2, 0, 17), Vector3(11, 0, 17))
 	_fence(Vector3(-11, 0, 17), Vector3(-11, 0, 32))
@@ -805,11 +835,10 @@ func _build_yard() -> void:
 	_box(Vector3(-5.0, 0.6, 22.5), Vector3(0.1, 1.2, 0.8), Color("3a2a1a"), false)
 	_fence(Vector3(-9.5, 0, 19), Vector3(-9.5, 0, 26), Color("c9a46a"))
 	_fence(Vector3(-9.5, 0, 19), Vector3(-7.5, 0, 19), Color("c9a46a"))
-	_sign(Vector3(-6.5, 3.3, 22.5), "Galinheiro", 44)
+	_register_place("Galinheiro", Vector3(-6.5, 0, 22.5), &"coop")
 	_add_interactable(Vector3(-4.2, 0, 22.5), "Galinheiro (gerir galos)", &"coop", true)
 	# Canto da genética (cruzamentos), em breve.
 	_box(Vector3(6.5, 0.4, 22.0), Vector3(2.5, 0.8, 1.2), Color("c9a46a"))
-	_sign(Vector3(6.5, 1.8, 22.0), "Cruzamentos", 36)
 	_add_interactable(Vector3(6.5, 0, 20.6), "Cruzar galos (genética)", &"breeding", false)
 	for t in [Vector3(-9, 0, 30), Vector3(9, 0, 30), Vector3(9.3, 0, 19)]:
 		_tree(t)
@@ -869,8 +898,7 @@ func _yard_rooster_spot(i: int) -> Vector3:
 
 
 ## Galo que dá para carregar: um Grabbable com o galo (Rooster) como visual.
-func _carriable_rooster(data: RoosterData, prompt: String, action: StringName) -> Grabbable:
-	var item := Grabbable.new()
+func _carriable_rooster(data: RoosterData, prompt: String, action: StringName, item := Grabbable.new()) -> Grabbable:
 	item.display_name = data.nickname
 	item.prompt_text = prompt
 	item.action = action
@@ -887,30 +915,47 @@ func _carriable_rooster(data: RoosterData, prompt: String, action: StringName) -
 	return item
 
 
+## Lotes com quintal na frente (onde ficam os galos) e casas de enfeite.
 func _build_neighborhood() -> void:
-	_sign(Vector3(-8, 3.2, 4.0), "Bairro", 72)
-	var houses := [
-		[Vector3(-13, 0, -1.5), Color("f4e3a1"), Color("b5553a"), 1, "Dona Cida", Color("c8486a"), Color("3b4a7a")],
-		[Vector3(-22, 0, -1.5), Color("cfe6d0"), Color("8f4a2e"), 1, "Seu Tonho", Color("e0e0d0"), Color("6b5032")],
-		[Vector3(-13, 0, 10.0), Color("f3c9a8"), Color("a9452f"), -1, "Juvenal", Color("3a7a4a"), Color("2f3a5a")],
-		[Vector3(-22, 0, 10.0), Color("d8d8f0"), Color("b5553a"), -1, "Nhá Rosa", Color("e8a23a"), Color("5a3a5a")],
-	]
 	var seed := 3
-	for h in houses:
-		var door := _house(h[0], Vector3(5, 2.8, 4), h[1], h[2], h[3])
-		var npc_pos := door + Vector3(1.4, 0, 0)
-		_neighbor(npc_pos, 0.0 if h[3] == 1 else PI, h[4], seed, h[5], h[6])
-		_neighbor_rooster(door + Vector3(-2.2, 0, h[3] * -0.2), h[4])
+	for lot: Dictionary in MapLayout.LOTS:
+		var facing: int = lot["facing"]
+		var center: Vector3 = lot["house"]
+		var door := _house(center, Vector3(5, 2.8, 4), Color(lot["wall"]), Color(lot["roof"]), facing)
+		var npc_pos := door + Vector3(1.6, 0, 0)
+		_neighbor(npc_pos, 0.0 if facing == 1 else PI, lot["name"], seed, Color(lot["shirt"]), Color(lot["pants"]))
+		_yard_fence(lot)
+		_neighbor_rooster(lot, npc_pos)
 		seed += 5
-		# Cerquinha de frente de cada casa.
-		var fz: float = h[0].z + h[3] * 3.4
-		_fence(Vector3(h[0].x - 3.2, 0, fz), Vector3(h[0].x - 1.0, 0, fz), Color("e8e0d0"))
-	for t in [Vector3(-17.5, 0, -2), Vector3(-26.5, 0, 9), Vector3(-17.5, 0, 12), Vector3(-27, 0, -3)]:
+	for filler in MapLayout.FILLER_HOUSES:
+		var wall: Color = [Color("e8d0b0"), Color("c8d8e8"), Color("e8c8c8")][_rng.randi() % 3]
+		_house(filler[0], Vector3(5, 2.8, 4), wall, Color("9a4a32"), filler[1])
+	for t in [Vector3(-31, 0, -12), Vector3(-41, 0, -12), Vector3(-31, 0, 20), Vector3(-41, 0, 20),
+			Vector3(41, 0, -10), Vector3(52, 0, -9), Vector3(41, 0, 14), Vector3(52, 0, 20),
+			Vector3(-9, 0, 14), Vector3(-9, 0, 20), Vector3(20, 0, -10), Vector3(28, 0, -11)]:
 		_tree(t, _rng.randf_range(0.9, 1.3))
 
 
+## Cerca do quintal: lados, fundo ao lado da casa e frente com portão de 3 m.
+func _yard_fence(lot: Dictionary) -> void:
+	var yard: Rect2 = lot["yard"]
+	var house_x: float = (lot["house"] as Vector3).x
+	var front_z := yard.end.y if int(lot["facing"]) == 1 else yard.position.y
+	var back_z := yard.position.y if int(lot["facing"]) == 1 else yard.end.y
+	var white := Color("e8e0d0")
+	for x in [yard.position.x, yard.end.x]:
+		_fence(Vector3(x, 0, yard.position.y), Vector3(x, 0, yard.end.y), white)
+	_fence(Vector3(yard.position.x, 0, back_z), Vector3(house_x - 2.6, 0, back_z), white)
+	_fence(Vector3(house_x + 2.6, 0, back_z), Vector3(yard.end.x, 0, back_z), white)
+	_fence(Vector3(yard.position.x, 0, front_z), Vector3(house_x - 1.5, 0, front_z), white)
+	_fence(Vector3(house_x + 1.5, 0, front_z), Vector3(yard.end.x, 0, front_z), white)
+	# Milho no chão, para dar motivo de ciscar.
+	for i in 24:
+		_box(Vector3(_rng.randf_range(yard.position.x + 1, yard.end.x - 1), 0.03,
+			_rng.randf_range(yard.position.y + 1, yard.end.y - 1)), Vector3(0.12, 0.06, 0.12), Color("e8c23a"), false)
+
+
 func _build_shops() -> void:
-	_sign(Vector3(8, 3.2, 4.0), "Comércio", 72)
 	var shops := [
 		[Vector3(10, 0, -1.5), Vector3(6, 3.2, 4.5), Color("e8d6a8"), Color("3f7a3a"), "Loja Agro", &"farm_store", Color("3f7a3a")],
 		[Vector3(18.5, 0, -1.5), Vector3(5.5, 3.0, 4.5), Color("f0b8a0"), Color("8f3a2a"), "Buteco do Zé", &"bar", Color("c0392b")],
@@ -920,8 +965,7 @@ func _build_shops() -> void:
 	for s in shops:
 		var facing := 1 if s[0].z < 4.0 else -1
 		var door := _house(s[0], s[1], s[2], s[3], facing, s[6])
-		# Placa grande na fachada.
-		_sign(Vector3(s[0].x, s[1].y - 0.45, s[0].z + facing * (s[1].z * 0.5 + 0.15)), s[4], 52, Color("ffe9a0"))
+		_register_place(s[4], door, &"bar" if s[5] == &"bar" else s[5])
 		if s[5] == &"bar":
 			_add_giver(door, "Conversar no %s" % s[4], s[5], s[4])
 		else:
@@ -934,12 +978,12 @@ func _build_shops() -> void:
 
 
 func _build_farm() -> void:
-	_sign(Vector3(0, 3.4, -19.5), "Fazenda", 72)
-	_fence(Vector3(-30, 0, -20), Vector3(-2, 0, -20))
+	_fence(Vector3(-58, 0, -20), Vector3(-2, 0, -20))
 	_fence(Vector3(2, 0, -20), Vector3(3.5, 0, -20))
-	_fence(Vector3(10.5, 0, -20), Vector3(30, 0, -20))  # abertura para a arena
+	_fence(Vector3(10.5, 0, -20), Vector3(58, 0, -20))  # abertura para a arena
 	# Celeiro vermelho.
 	_house(Vector3(-10, 0, -30), Vector3(8, 4.5, 6), Color("b33a2e"), Color("e8e0d0"), 1, Color("f2ede1"))
+	_register_place("Celeiro", Vector3(-10, 0, -26), &"barn")
 	_add_giver(Vector3(-10, 0, -26), "Ler o bilhete do Celeiro", &"barn", "Celeiro")
 	for i in 4:
 		_box(Vector3(-15.5 + i * 1.3, 0.5, -24.5), Vector3(1.1, 1.0, 1.1), Color("e2c35a"))  # fardos de feno
@@ -959,8 +1003,8 @@ func _build_farm() -> void:
 	_box(Vector3(center.x - 1.2, 1.6, center.z + radius), Vector3(0.3, 3.2, 0.3), Color("6b4226"))
 	_box(Vector3(center.x + 1.2, 1.6, center.z + radius), Vector3(0.3, 3.2, 0.3), Color("6b4226"))
 	_box(Vector3(center.x, 3.3, center.z + radius), Vector3(2.8, 0.4, 0.3), Color("6b4226"), false)
-	_sign(Vector3(center.x, 4.3, center.z + radius), "Arena da Fazenda", 56, Color("ffd35a"))
 	var arena_name := farm_arena.display_name if farm_arena else "Arena"
+	_register_place(arena_name, Vector3(center.x, 0, center.z + radius), &"arena")
 	_add_interactable(Vector3(center.x, 0, center.z + radius + 1.0), "Entrar na %s" % arena_name, &"arena", true)
 	# Estradinha até o portão da arena.
 	_box(Vector3(7, 0.01, -19.5), Vector3(5.5, 0.02, 5.0), DIRT, false)
@@ -970,16 +1014,22 @@ func _build_farm() -> void:
 
 ## Áreas ocupadas (casas, arena, quintal), onde não nascem moitas e flores.
 const BUSY := [
-	Rect2(-11.5, 16.5, 23, 16), Rect2(-27, -5, 30, 18), Rect2(6, -5, 24, 18),
-	Rect2(-16, -36, 32, 16.5), Rect2(-30, 1.5, 60, 5),
+	Rect2(-11.5, 16.5, 23, 16), Rect2(6, -5, 24, 11), Rect2(-16, -36, 32, 16.5),
 ]
 
 
 func _is_busy(x: float, z: float) -> bool:
-	if _is_road(x, z):
+	if MapLayout.is_road(x, z):
 		return true
 	for r: Rect2 in BUSY:
 		if r.has_point(Vector2(x, z)):
+			return true
+	for lot: Dictionary in MapLayout.LOTS:
+		if (lot["yard"] as Rect2).grow(0.5).has_point(Vector2(x, z)) \
+				or Vector2(x - lot["house"].x, z - lot["house"].z).length() < 4.0:
+			return true
+	for filler in MapLayout.FILLER_HOUSES:
+		if Vector2(x - filler[0].x, z - filler[0].z).length() < 4.0:
 			return true
 	return false
 
@@ -989,9 +1039,9 @@ func _scatter_details() -> void:
 	var flower_colors: Array[Color] = [Color("f2d04e"), Color("e8566c"), Color("f4f4f4"), Color("b07ad6")]
 	var placed := 0
 	var tries := 0
-	while placed < 140 and tries < 2000:
+	while placed < 300 and tries < 4000:
 		tries += 1
-		var x := _rng.randf_range(-32, 32)
+		var x := _rng.randf_range(MapLayout.BOUNDS.position.x + 3, MapLayout.BOUNDS.end.x - 3)
 		var z := _rng.randf_range(-42, 31)
 		if _is_busy(x, z):
 			continue
@@ -1013,18 +1063,22 @@ func _scatter_details() -> void:
 
 ## Árvores e paredes invisíveis na borda do mapa.
 func _build_border() -> void:
-	var x := -34.0
-	while x <= 34.0:
-		_tree(Vector3(x + _rng.randf_range(-0.5, 0.5), 0, -44), _rng.randf_range(1.0, 1.5))
-		_tree(Vector3(x + _rng.randf_range(-0.5, 0.5), 0, 33.5), _rng.randf_range(0.9, 1.3))
+	var area := MapLayout.BOUNDS
+	var x := area.position.x + 1.0
+	while x <= area.end.x - 1.0:
+		_tree(Vector3(x + _rng.randf_range(-0.5, 0.5), 0, area.position.y + 1), _rng.randf_range(1.0, 1.5))
+		_tree(Vector3(x + _rng.randf_range(-0.5, 0.5), 0, area.end.y - 0.5), _rng.randf_range(0.9, 1.3))
 		x += 4.5
-	var z := -40.0
-	while z <= 30.0:
-		_tree(Vector3(-34.5, 0, z + _rng.randf_range(-0.5, 0.5)), _rng.randf_range(1.0, 1.5))
-		_tree(Vector3(34.5, 0, z + _rng.randf_range(-0.5, 0.5)), _rng.randf_range(1.0, 1.5))
+	var z := area.position.y + 5.0
+	while z <= area.end.y - 4.0:
+		_tree(Vector3(area.position.x + 0.5, 0, z + _rng.randf_range(-0.5, 0.5)), _rng.randf_range(1.0, 1.5))
+		_tree(Vector3(area.end.x - 0.5, 0, z + _rng.randf_range(-0.5, 0.5)), _rng.randf_range(1.0, 1.5))
 		z += 4.5
-	for wall in [[Vector3(0, 2, -45), Vector3(72, 4, 1)], [Vector3(0, 2, 34.5), Vector3(72, 4, 1)],
-			[Vector3(-35.5, 2, -5), Vector3(1, 4, 82)], [Vector3(35.5, 2, -5), Vector3(1, 4, 82)]]:
+	var mid := area.get_center()
+	for wall in [[Vector3(mid.x, 2, area.position.y), Vector3(area.size.x, 4, 1)],
+			[Vector3(mid.x, 2, area.end.y + 0.5), Vector3(area.size.x, 4, 1)],
+			[Vector3(area.position.x - 0.5, 2, mid.y), Vector3(1, 4, area.size.y)],
+			[Vector3(area.end.x + 0.5, 2, mid.y), Vector3(1, 4, area.size.y)]]:
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = wall[1]

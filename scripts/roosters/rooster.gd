@@ -414,6 +414,17 @@ func _flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z)
 
 
+## Cisca: duas ou três bicadas no chão (galos soltos no quintal).
+func peck_ground() -> void:
+	if fighting or _busy or not _alive or not is_inside_tree():
+		return
+	var tween := _new_anim_tween()
+	for i in randi_range(2, 3):
+		tween.tween_property(pivot, "rotation:x", deg_to_rad(48.0), 0.12)
+		tween.tween_property(pivot, "rotation:x", 0.0, 0.14)
+		tween.tween_interval(0.1)
+
+
 ## Cria um tween novo para o Pivot, cancelando a animação anterior.
 func _new_anim_tween() -> Tween:
 	if _anim_tween and _anim_tween.is_valid():

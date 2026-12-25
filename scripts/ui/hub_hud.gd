@@ -24,6 +24,7 @@ var _prompt_panel: PanelContainer
 var _prompt_key: PanelContainer
 var _toast_panel: PanelContainer
 var _quest_hint: PanelContainer
+var minimap: Minimap
 
 
 func _ready() -> void:
@@ -70,7 +71,7 @@ func _ready() -> void:
 
 	var hints := UiStyle.row(8, BoxContainer.ALIGNMENT_END)
 	hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for hint in [["M", "Missões"], ["H", "Guia"], ["Esc", "Pausa"]]:
+	for hint in [["Tab", "Mapa"], ["M", "Missões"], ["H", "Guia"], ["Esc", "Pausa"]]:
 		hints.add_child(UiStyle.key_hint(hint[0], hint[1]))
 	add_child(hints)
 	hints.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -96,6 +97,11 @@ func _ready() -> void:
 	waypoint = WaypointMarker.new()
 	add_child(waypoint)
 	_build_trackers()
+	minimap = Minimap.new()
+	minimap.name = "Minimap"
+	add_child(minimap)
+	# Atrás do resto do HUD: o mapa grande nunca esconde avisos, prompts nem painéis.
+	move_child(minimap, 0)
 
 
 ## Cartão do galo no canto: retrato, saciedade, fadiga e a próxima luta da arena.
