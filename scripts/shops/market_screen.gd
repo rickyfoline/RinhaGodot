@@ -10,6 +10,7 @@ var _game_state: Node
 var _list: VBoxContainer
 var _message: Label
 var _confirm: PanelContainer
+var _blocker: ColorRect
 var _pending: RoosterData
 var close_button: Button
 
@@ -74,10 +75,14 @@ func refresh() -> void:
 
 
 func ask_sell(rooster: RoosterData) -> void:
+	if _confirm:
+		return
 	if rooster.is_resting(_game_state.now()):
 		_message.text = "%s está descansando na baia e não pode sair agora." % rooster.nickname
 		return
 	_pending = rooster
+	_blocker = UiStyle.shade(0.45)
+	add_child(_blocker)
 	_confirm = UiStyle.panel(UiStyle.WOOD_800, UiStyle.PURPLE)
 	_confirm.name = "ConfirmPanel"
 	UiStyle.center(_confirm)
@@ -127,6 +132,7 @@ func confirm_sell() -> int:
 func cancel_confirm() -> void:
 	if _confirm:
 		_confirm.queue_free()
+		_blocker.queue_free()
 	_confirm = null
 	_pending = null
 

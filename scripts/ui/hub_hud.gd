@@ -46,6 +46,8 @@ func _ready() -> void:
 	_prompt_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_prompt_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_prompt_panel.offset_left = 0
+	_prompt_panel.offset_right = 0
 	_prompt_panel.offset_top = -100
 	_prompt_panel.offset_bottom = -100
 	_prompt_panel.visible = false
@@ -53,12 +55,15 @@ func _ready() -> void:
 	_toast_panel = PanelContainer.new()
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_theme_stylebox_override("panel", UiStyle.box(UiStyle.WOOD_800, UiStyle.GOLD, 3, 14, 12, 6))
-	_toast = UiStyle.label("", 18, UiStyle.GOLD)
+	# Largura fixa com quebra de linha: avisos longos não passam por cima dos cartões.
+	_toast = UiStyle.paragraph("", 17, UiStyle.GOLD, 470)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_panel.add_child(_toast)
 	add_child(_toast_panel)
 	_toast_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast_panel.offset_left = 0
+	_toast_panel.offset_right = 0
 	_toast_panel.offset_top = 84
 	_toast_panel.offset_bottom = 84
 	_toast_panel.modulate.a = 0.0
@@ -260,7 +265,6 @@ func _set_prompt(text: String) -> void:
 	_prompt_key.visible = text.begins_with("E: ")
 	_prompt.text = text.trim_prefix("E: ")
 	_prompt_panel.visible = text != ""
-	_prompt_panel.reset_size()
 
 
 func prompt_text() -> String:
@@ -269,7 +273,6 @@ func prompt_text() -> String:
 
 func toast(text: String) -> void:
 	_toast.text = text
-	_toast_panel.reset_size()
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast_panel.modulate.a = 1.0
@@ -282,13 +285,19 @@ func toast_text() -> String:
 	return _toast.text
 
 
+## Só chama para o Quadro quando há mesmo um serviço livre.
+func refresh_quest_hint() -> void:
+	_quest_hint.visible = MissionLog.active() == null and MissionLog.catalog().any(
+		func(m: MissionData) -> bool: return MissionLog.state_of(m) == MissionLog.State.AVAILABLE)
+
+
 ## Atualiza o cartão do galo e da arena a partir do GameState.
 func refresh(game_state: Node, arena: ArenaData) -> void:
 	var has_rooster: bool = game_state != null and not game_state.owned_roosters.is_empty()
 	_portrait.get_parent().visible = has_rooster
 	_bars.visible = has_rooster
 	_state.visible = has_rooster
-	_quest_hint.visible = MissionLog.active() == null
+	refresh_quest_hint()
 	if not has_rooster:
 		_rooster_label.text = "Sem galo!\nRoube o galo de um vizinho no Bairro (oeste)"
 	else:

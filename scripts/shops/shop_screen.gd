@@ -18,6 +18,7 @@ var _price: Label
 var _owned: Label
 var _message: Label
 var _confirm: PanelContainer
+var _blocker: ColorRect
 var _selected: ItemData
 var _item_buttons: Array[Button] = []
 var buy_button: Button
@@ -141,12 +142,16 @@ func _refresh_detail() -> void:
 
 ## Pede confirmação antes de comprar (ou avisa por que não dá).
 func ask_confirm() -> void:
+	if _confirm:
+		return
 	if _selected == null or _game_state == null:
 		return
 	var reason := _cannot_buy_reason(_selected)
 	if reason != "":
 		_message.text = reason
 		return
+	_blocker = UiStyle.shade(0.45)
+	add_child(_blocker)
 	_confirm = UiStyle.panel()
 	_confirm.name = "ConfirmPanel"
 	UiStyle.center(_confirm)
@@ -209,6 +214,7 @@ func confirm_buy() -> bool:
 func cancel_confirm() -> void:
 	if _confirm:
 		_confirm.queue_free()
+		_blocker.queue_free()
 		_confirm = null
 
 

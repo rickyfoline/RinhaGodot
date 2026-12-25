@@ -173,6 +173,7 @@ func _watch_tutorial_moves() -> void:
 
 
 func _refresh_trackers() -> void:
+	hud.refresh_quest_hint()
 	missions.paused = is_screen_open()
 	var step := Tutorial.current_step()
 	hud.show_tutorial_step(step, Tutorial.step_number(), Tutorial.steps().size())

@@ -562,10 +562,10 @@ func set_item_hint(text: String) -> void:
 
 ## Tela quando o galo chega com a fadiga no máximo: não dá para lutar, só sair.
 func show_exhausted_screen(rooster_name: String, retired: bool, in_arena: bool) -> void:
-	_show_ability_buttons(false)
 	hint_label.hide()
 	result_label.hide()
 	hide_fight_card()
+	_show_ability_buttons(false)
 	set_ability_callout("")
 	var outer := _new_result_panel("ExhaustedPanel")
 	var card := UiStyle.panel(UiStyle.WOOD_800, UiStyle.ORANGE, 28)
@@ -587,7 +587,7 @@ func show_exhausted_screen(rooster_name: String, retired: bool, in_arena: bool) 
 		detail.text = "%s está com a fadiga no máximo e não pode lutar.\nDescanse e alimente ele no galinheiro." % rooster_name
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(detail)
-	var tip := UiStyle.paragraph("Enquanto ele descansa, faça um serviço no Quadro e ganhe dinheiro.", 14, UiStyle.GREEN, 460)
+	var tip := UiStyle.paragraph("Faça um serviço no Quadro e ganhe dinheiro." if retired else "Enquanto ele descansa, faça um serviço no Quadro e ganhe dinheiro.", 14, UiStyle.GREEN, 460)
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(tip)
 	var buttons := UiStyle.row(14, BoxContainer.ALIGNMENT_CENTER)

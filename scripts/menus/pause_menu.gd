@@ -64,6 +64,11 @@ func can_pause() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_open() and _options == null and _guide == null and missions_button.visible \
+			and event.is_action_pressed("missions"):
+		get_viewport().set_input_as_handled()
+		_open_missions()
+		return
 	if not event.is_action_pressed("pause"):
 		return
 	if is_open():
