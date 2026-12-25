@@ -54,5 +54,9 @@ func drop(world: Node3D, forward: Vector3) -> void:
 		scale = Vector3.ONE
 	var land := global_position
 	land.y = 0.0
+	# Ele ignora paredes: o círculo dele tem que caber dentro do mapa.
+	var edge := roam_radius + 0.5
+	land.x = clampf(land.x, -35.0 + edge, 35.0 - edge)
+	land.z = clampf(land.z, -44.5 + edge, 34.0 - edge)
 	global_position = land
 	home = land

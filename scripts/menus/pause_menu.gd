@@ -36,7 +36,7 @@ func _ready() -> void:
 	_box.add_child(title)
 	resume_button = UiStyle.button("Retomar")
 	guide_button = UiStyle.button("Guia do Criador")
-	guide_button.pressed.connect(func() -> void: _root.add_child(GuideScreen.new()))
+	guide_button.pressed.connect(_open_guide)
 	var options_button := UiStyle.button("Opções")
 	var quit_button := UiStyle.button("Sair para o menu")
 	for b in [resume_button, guide_button, options_button, quit_button]:
@@ -79,8 +79,28 @@ func open() -> void:
 
 func resume() -> void:
 	_close_options()
+	if _guide:
+		_guide.close()
 	_root.visible = false
 	get_tree().paused = false
+
+
+var _guide: GuideScreen
+
+
+func _open_guide() -> void:
+	if _guide:
+		return
+	_guide = GuideScreen.new()
+	_guide.closed.connect(_on_guide_closed)
+	_box.get_parent().visible = false  # O teclado não alcança os botões da pausa.
+	_root.add_child(_guide)
+
+
+func _on_guide_closed() -> void:
+	_guide = null
+	_box.get_parent().visible = true
+	guide_button.grab_focus.call_deferred()
 
 
 func _open_options() -> void:
@@ -98,9 +118,14 @@ func _close_options() -> void:
 	_box.get_parent().visible = true
 
 
-## Sai para o menu principal e salva. Luta em andamento é abandonada, sem prêmio.
+## Sai para o menu principal e salva. Luta em andamento é abandonada: sem prêmio e o galo se cansa.
 func quit_to_menu() -> void:
 	var gs := get_node_or_null("/root/GameState")
+	var scene := get_tree().current_scene
+	if scene:
+		var bm := scene.get_node_or_null("BattleManager") as BattleManager
+		if bm:
+			bm.forfeit()  # Sair no meio não desfaz a luta.
 	var save := get_node_or_null("/root/SaveManager")
 	if save and gs and gs.has_game():
 		save.save_game()

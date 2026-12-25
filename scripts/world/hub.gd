@@ -135,8 +135,9 @@ func _on_tutorial_changed() -> void:
 	var gs := _game_state()
 	if Tutorial.is_active():
 		Sounds.play(&"pickup", -4.0)
-	elif gs.tutorial.get("events", []).has("arena_entered"):
-		hud.toast("Tutorial completo! +R$%d" % Tutorial.REWARD_MONEY)
+	if gs.tutorial.get("events", []).is_empty():  # Refazer: conta os movimentos de novo.
+		_walked = 0.0
+		_turned = 0.0
 	_autosave()
 
 
@@ -489,6 +490,7 @@ func _set_player_enabled(enabled: bool) -> void:
 	player.set_process_unhandled_input(enabled)
 	if not enabled:
 		player.velocity = Vector3.ZERO
+		player._rotating_camera = false  # O botão direito pode ser solto com a tela aberta.
 
 
 func _enter_arena() -> void:

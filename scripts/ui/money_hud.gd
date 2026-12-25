@@ -41,7 +41,27 @@ func _ready() -> void:
 		_shown_reputation = game_state.reputation
 		game_state.money_changed.connect(_on_money_changed)
 		game_state.reputation_changed.connect(_on_reputation_changed)
+		game_state.tutorial_rewarded.connect(_on_tutorial_rewarded)
 	_refresh()
+
+
+## Aviso que não se perde na troca de cena (o último passo é entrar na arena).
+var reward_label: Label
+
+
+func _on_tutorial_rewarded(amount: int) -> void:
+	if reward_label:
+		reward_label.queue_free()
+	reward_label = _make_label(Color(0.55, 0.9, 0.45))
+	reward_label.text = "Tutorial completo! +R$%d" % amount
+	reward_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(reward_label)
+	reward_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+	reward_label.offset_top -= 56
+	reward_label.offset_bottom -= 56
+	var tween := reward_label.create_tween()
+	tween.tween_interval(4.0)
+	tween.tween_property(reward_label, "modulate:a", 0.0, 0.6)
 
 
 func _make_label(color: Color) -> Label:

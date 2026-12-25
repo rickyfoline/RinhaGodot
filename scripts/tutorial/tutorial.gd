@@ -92,6 +92,7 @@ static func notify(event: StringName) -> void:
 		if not gs.tutorial.get("rewarded", false):
 			gs.tutorial["rewarded"] = true
 			gs.money += REWARD_MONEY
+			gs.tutorial_rewarded.emit(REWARD_MONEY)
 	gs.tutorial_changed.emit()
 
 

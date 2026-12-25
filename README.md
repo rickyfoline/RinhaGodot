@@ -36,6 +36,8 @@ RPG de criação e rinha de galos voxel, feito em **Godot 4.7** com GDScript.
 | Confirmar | Enter / clique |
 | Voltar | Backspace |
 | Pausar | Esc / P |
+| Missões | M |
+| Guia do Criador | H |
 | Habilidades do galo (luta) | 1 e 2 |
 
 ## Testes
@@ -69,18 +71,43 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - `scripts/combat/battle_manager.gd`: usa o `RoosterData` do jogador (estrelas = +10 de mana inicial cada) e um `OpponentProfile`. Fúria e Sangramento agora são status. Enums `RoundEndReason` e `MatchResult` (nocaute 100%, pontos 75%, derrota parcial 10%, derrota total 0%).
 - `scripts/combat/opponent_profile.gd` + `data/opponents/`: Zé do Brejo (Afobado, Fúria), Tião Espora (Esperto, Esporada), Coronel Bento (Mestre, Combatente, Bicada Certeira). Para testar outro oponente, troque o `Default Opponent` do BattleManager no Inspector.
 - `scripts/combat/enemy_ai.gd`: a IA escolhe a hora da habilidade (guarda mana quando está ganhando, usa para terminar, no desespero ou no fim do round).
-- `scripts/ui/match_hud.gd`: tela de resultado com o tipo de vitória/derrota, a aposta e os botões "Próxima luta" e "Voltar ao galinheiro".
+- `scripts/ui/match_hud.gd`: tela de resultado com o tipo de vitória/derrota, o prêmio e os botões "Próxima luta" e "Voltar ao galinheiro".
 - Teste: `godot --headless --path . --script res://tests/test_phase4.gd` deve imprimir `FASE4_OK`.
 - Simulação de equilíbrio: `godot --headless --path . --script res://tests/sim_matches.gd` (variáveis N, OPP e PLAYER).
 
-## Fase 5 — Economia
+## Fase 5 — Economia (sem apostas)
 
-- `scripts/economy/economy_rules.gd` + `data/economy/economy_rules.tres`: quanto do montante o jogador recebe (nocaute 100%, pontos 75%, derrota parcial 10%, derrota total 0%) e a reputação por resultado. O oponente cobre a aposta, então o montante é o dobro do que você apostou.
-- `GameState.place_bet()`, `cancel_bet()` e `settle_bet()`: a aposta sai do saldo na hora e o pagamento entra no fim da luta.
-- `scripts/ui/match_hud.gd`: janela de aposta depois da escolha da habilidade (−/+, Sem aposta, Metade, Tudo, prévia do que você recebe, Confirmar/Cancelar).
-- `scripts/ui/money_hud.gd` (autoload `MoneyHud`): dinheiro e reputação fixos no canto, com contagem animada. Para esconder numa tela: `MoneyHud.visible = false`.
-- Abrindo a arena direto com F6 e sem dinheiro, você ganha R$50 de teste (campo `Test Money` do BattleManager). Isso não vale nas lutas de verdade.
+- Não há apostas. Cada oponente tem um **prêmio fixo** (`prize_money` em `data/opponents/`): Zé do Brejo R$15, Tião Espora R$25, Coronel Bento R$40.
+- `data/economy/economy_rules.tres`: parte do prêmio por resultado (nocaute 100%, pontos 75%, derrota de pé 10%, nocauteado 0%) e a reputação.
+- Antes da luta aparece o cartão com **Lutar**, **Treinar** (sem prêmio, sem cansaço, não conta para a arena) e **Voltar ao mundo**.
+- Abandonar uma luta valendo prêmio (R ou "Sair para o menu") cansa o galo como uma luta.
+- `scripts/ui/money_hud.gd` (autoload `MoneyHud`): dinheiro e reputação no canto.
 - Teste: `godot --headless --path . --script res://tests/test_phase5.gd` deve imprimir `FASE5_OK`.
+
+## Missões (dinheiro sem lutar)
+
+- Uma missão por vez. Quem tem serviço mostra "!"; dá para aceitar na conversa ou no **Quadro de Serviços** (tecla M). Depois de feita, volta em 5 minutos.
+
+| Missão | Quem pede | O que fazer | Paga |
+|---|---|---|---|
+| Ovos fujões | Dona Cida | achar 6 ovos no Bairro | R$12, reputação +1 |
+| Frete de ração | Seu Tonho | levar 2 sacos da Loja Agro | R$15, +1 |
+| Pintinhos à solta | Juvenal | pegar 3 pintinhos que fogem | R$18, +2 |
+| Ervas de benzer | Nhá Rosa | colher 6 ervas no campo | R$14, +1 |
+| Marmita quente | Buteco do Zé | 4 entregas em 45 s | R$20, +2 |
+| Feno no celeiro | Celeiro | guardar 3 fardos | R$16, +1 e 1 ração |
+
+- Cada missão é um `.tres` em `data/missions/` (recompensa, prazo, posições e textos editáveis).
+- Código: `scripts/missions/` (`MissionLog` = regras e save, `MissionRunner` = mundo, `MissionScreen` = quadro).
+- Teste: `tests/test_missions.gd` deve imprimir `MISSOES_OK`.
+
+## Tutorial e Guia do Criador
+
+- Jogo novo mostra um passo a passo no canto direito (9 passos; 10 para o Zé Ninguém), com marcador na tela. Dá para pular. Terminar paga R$10, uma vez.
+- Primeira vez na luta, no galinheiro, na loja, no Mercado Negro e nas missões: cartão de dica. Na luta, um balão ensina a tecla da habilidade.
+- **Guia do Criador** (H ou menu de pausa) guarda as dicas e tem "Refazer tutorial".
+- Textos em `data/tutorial/`; código em `scripts/tutorial/`.
+- Teste: `tests/test_tutorial.gd` deve imprimir `TUTORIAL_OK`.
 
 ## Fadiga, regeneração e mana por acerto
 
@@ -146,7 +173,7 @@ godot --headless --path . --script res://tests/test_phase0.gd
 - **Iniciar** → escolha de personagem (`ui/character_select.tscn`): um card por `CharacterOption` em `data/characters/*.tres`, com intro curta (Voltar / Começar).
   - **Herdeiro** (`heir.tres`): R$50, reputação 5, o galo Carijó e 3 rações.
   - **Zé Ninguém** (`nobody.tres`): R$0, reputação 0, 1 ração e nenhum galo. No Bairro, 3 vizinhos têm galo solto no quintal: chegue perto, aperte **E** para pegar o galo no colo e leve até o galinheiro para roubar (Dona Cida e Seu Tonho: Caipira, reputação −3; Juvenal: Lutador, reputação −6). Dá para roubar enquanto houver baia livre no galinheiro.
-- **Pausa** (Esc ou P, no mundo e na luta): Retomar, Opções e Sair para o menu (salva; luta em andamento devolve a aposta). Não abre por cima do galinheiro e da loja, onde o Esc fecha a tela.
+- **Pausa** (Esc ou P, no mundo e na luta): Retomar, Guia do Criador, Opções e Sair para o menu (salva; luta em andamento é abandonada). Não abre por cima do galinheiro e da loja, onde o Esc fecha a tela.
 - **Opções**: volume de Música e Efeitos (buses de áudio em `default_bus_layout.tres`), tela cheia e resolução. Ficam em `user://settings.cfg` (autoload `Settings`).
 - **Save** automático (`user://save_01.json`): ao começar, ao chegar no mundo, depois das lutas, ao fechar galinheiro e loja, ao roubar e ao sair para o menu. **Continuar** volta ao mesmo estado, no quintal.
 - Teste: `godot --headless --path . --script res://tests/test_menus.gd` deve imprimir `MENUS_OK` (o teste guarda e devolve o seu save e as suas opções).
@@ -154,7 +181,7 @@ godot --headless --path . --script res://tests/test_phase0.gd
 ## Galos únicos, ovo e Mercado Negro
 
 - Cada galo nasce com **atributos aleatórios** (±15% da espécie) e **1 ou 2 habilidades** próprias (Bicada Certeira, Esporada, Fúria). Não há mais escolha de habilidade antes da luta: o galo usa as dele, nas teclas **1** e **2**, cada uma com seu custo de mana.
-- **Aposta R$0** não gasta o galo: sem cansaço, desgaste nem fome (regra `free_fights_cost_nothing` em `MatchRules`).
+- **Treino** não gasta o galo: sem cansaço, desgaste nem fome (regra `training_costs_nothing` em `MatchRules`).
 - **Galinheiro com 2 baias.** "Levar para a luta" escolhe o galo ativo. **Descansar** tira o cansaço e prende o galo na baia por **10 minutos reais**: nesse tempo ele não descansa de novo, não luta e não pode ser vendido.
 - **Ovo:** com 2 galos, cada um gasta 20 de saciedade e o ninho recebe um ovo. Ele choca em **10 minutos reais** (precisa de baia livre). O filhote herda a média dos pais com variação e pode herdar as habilidades deles.
 - **Mercado Negro** (Comércio): vende galos. Roubado vale **R$5–10**, criado **R$25–40**, os outros R$10–15, conforme a qualidade dos atributos.
@@ -182,5 +209,5 @@ godot --headless --path . --script res://tests/test_phase0.gd
 
 - **Sons temporários** (`audio/sfx/*.wav`, gerados por `python3 tools/make_sfx.py`): bicada, crítico, errou, habilidade, vitória, derrota, clique de botão, compra/venda, erro e pegar galo. Tocam no bus **SFX** pelo autoload `Sfx`; de qualquer script use `Sounds.play(&"hit")`. Todo botão faz clique sozinho.
 - **Windows:** o preset "Windows" está em `export_presets.cfg` (sai em `build/windows/RinhaDeGalo.exe`, com o jogo embutido). No editor: Projeto → Exportar → Windows. Pela linha de comando: `godot --headless --path . --export-release "Windows" build/windows/RinhaDeGalo.exe` (precisa dos export templates 4.7.2).
-- **Playtest automático** do critério de pronto: `godot --headless --path . --script res://tests/test_mvp_flow.gd` deve imprimir `MVP_OK` (menu → Herdeiro → arena → vence, perde, repete, vence a 3ª → aposta → galinheiro).
+- **Playtest automático** do critério de pronto: `godot --headless --path . --script res://tests/test_mvp_flow.gd` deve imprimir `MVP_OK` (menu → Herdeiro → arena → vence, perde, repete, vence a 3ª → prêmio → galinheiro).
 - Teste dos sons: `tests/test_sfx.gd` → `SFX_OK`.

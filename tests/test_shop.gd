@@ -99,7 +99,7 @@ func _init() -> void:
 	_check(not bm.can_use_fight_item(), "antes da luta começar não usa item")
 	bm.start_match()
 	await _frames(2)
-	_check(gs.heal_uses_left == 2, "começar a luta devolve os 2 usos de cura")
+	_check(gs.heal_uses_left == 0, "começar a luta não devolve as curas (só terminar uma luta valendo prêmio)")
 	_check(bm.hud.item_hint.visible and bm.hud.item_hint.text.contains("Pimenta"), "HUD mostra 'F: Pimenta'")
 	_check(bm.use_fight_item() and gs.item_count(&"pepper") == 1, "usa Pimenta no 'ROUND 1'")
 	_check(not bm.use_fight_item(), "não usa 2 vezes no mesmo intervalo")

@@ -12,6 +12,8 @@ signal reputation_changed(value: int)
 signal missions_changed
 ## O passo do tutorial mudou (Tutorial).
 signal tutorial_changed
+## O tutorial foi terminado e o prêmio pago.
+signal tutorial_rewarded(amount: int)
 
 ## Tipo de personagem escolhido na Fase 1.
 enum CharacterType { NONE, HEIR, NOBODY }

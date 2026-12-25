@@ -102,6 +102,10 @@ var _previewing := false
 ## Luta de treino: sem prêmio, reputação, cansaço nem progresso na arena.
 var is_training := false
 var _match_over := false
+## true assim que a luta está decidida (antes de a tela de resultado aparecer).
+var _decided := false
+var _decided_winner: Rooster
+var _decided_result := -1
 var _wins := {}            # Rooster -> rounds ganhos
 var _cooldowns := {}       # Rooster -> segundos até o próximo ataque ficar pronto
 var _start_transforms := {}  # Rooster -> posição inicial (cada round recomeça dali)
@@ -239,13 +243,11 @@ func _game_state() -> Node:
 
 
 func start_match() -> void:
-	var gs := _game_state()
-	if gs:
-		gs.heal_uses_left = gs.HEAL_USES_PER_BREAK  # Curas: até 2 por intervalo entre lutas.
 	_wins[player_rooster] = 0
 	_wins[enemy_rooster] = 0
 	round_number = 0
 	_match_over = false
+	_decided = false
 	hud.set_wins(0, 0, rules.rounds_to_win)
 	start_round()
 
@@ -331,14 +333,40 @@ func _process(delta: float) -> void:
 			_perform_attack(attacker, _opponent_of(attacker))
 
 
+## Abandonar uma luta em andamento (R ou "Sair para o menu"). Valendo prêmio, o galo se
+## cansa como se tivesse lutado. Luta já decidida é fechada com o resultado que teve.
+func forfeit() -> void:
+	if _match_over or _previewing or round_number == 0:
+		return
+	if _decided:
+		_finish_match(_decided_winner, _decided_result)
+		return
+	_running = false
+	if not is_training:
+		_wear_rooster()
+		_autosave()
+
+
+func _wear_rooster() -> void:
+	player_data.apply_match_fatigue(player_rooster.current_fatigue, rules.wear_per_match)
+	player_data.satiety = maxf(player_data.satiety - rules.satiety_per_match, 0.0)
+
+
+func _autosave() -> void:
+	var save_manager := get_node_or_null("/root/SaveManager")
+	if save_manager and not _is_test_run:
+		save_manager.save_game()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match event.keycode:
 		KEY_R:
 			# Recomeça a luta do zero, com os mesmos lutadores. Luta que já acabou não se repete por aqui.
-			if _match_over:
+			if _match_over or _decided:
 				return
+			forfeit()
 			if not _is_test_run:
 				next_player_data = player_data
 				next_opponent = opponent
@@ -577,6 +605,10 @@ func _finish_round(winner: Rooster, reason: RoundEndReason, ends_match: bool) ->
 		hud.set_wins(_wins[player_rooster], _wins[enemy_rooster], rules.rounds_to_win)
 	var who := "" if winner == null else ("\nround seu" if winner == player_rooster else "\nround do oponente")
 	hud.flash_message(headline + who, Color(1.0, 0.85, 0.2) if winner == player_rooster else Color(0.95, 0.45, 0.4), rules.round_break - 0.3)
+	if winner and (ends_match or _wins[winner] >= rules.rounds_to_win):
+		_decided = true
+		_decided_winner = winner
+		_decided_result = -1
 	await get_tree().create_timer(0.4).timeout
 	if winner and winner.is_alive():
 		winner.play_victory()
@@ -601,6 +633,9 @@ func _end_match_by_exhaustion() -> void:
 	for rooster: Rooster in [player_rooster, enemy_rooster]:
 		rooster.fighting = false
 		rooster.wants_to_attack = false
+	_decided = true
+	_decided_winner = winner
+	_decided_result = MatchResult.LOSS_PARTIAL if player_out else MatchResult.WIN_POINTS
 	var who := "seu galo" if player_out else "o oponente"
 	hud.flash_message("ESGOTADO!\n%s não aguenta mais" % who, Color(0.95, 0.45, 0.4) if player_out else Color(1.0, 0.85, 0.2), rules.round_break - 0.3)
 	await get_tree().create_timer(rules.round_break).timeout
@@ -608,6 +643,8 @@ func _end_match_by_exhaustion() -> void:
 
 
 func _finish_match(winner: Rooster, forced_result := -1) -> void:
+	if _match_over:
+		return
 	_match_over = true
 	if forced_result >= 0:
 		result = forced_result as MatchResult
@@ -617,8 +654,7 @@ func _finish_match(winner: Rooster, forced_result := -1) -> void:
 	# A luta desgasta: o que subiu de fadiga vira cansaço, mais o desgaste fixo, e o galo
 	# gasta saciedade. Treino não gasta nada, mas também não paga nem conta para a arena.
 	if not is_training or not rules.training_costs_nothing:
-		player_data.apply_match_fatigue(player_rooster.current_fatigue, rules.wear_per_match)
-		player_data.satiety = maxf(player_data.satiety - rules.satiety_per_match, 0.0)
+		_wear_rooster()
 	last_winnings = 0 if is_training else economy.prize_for(opponent.prize_money, result)
 	last_reputation_change = 0 if is_training else economy.reputation_for(result)
 	if arena_data and not is_training:
@@ -628,15 +664,14 @@ func _finish_match(winner: Rooster, forced_result := -1) -> void:
 			last_reputation_change += arena_data.completion_reputation
 			# GDD: vencer uma arena completa = +1 estrela no galo (máx. 4; cada uma dá +10 de mana inicial).
 			player_data.stars = mini(player_data.stars + 1, RoosterData.MAX_STARS)
+	if game_state and not is_training:
+		game_state.heal_uses_left = game_state.HEAL_USES_PER_BREAK  # Curas: até 2 entre lutas.
 	if game_state:
 		game_state.apply_match_result(last_winnings, last_reputation_change)
 	_last_player_won = winner == player_rooster
 	Sounds.play(&"victory" if _last_player_won else &"defeat")
 	_show_result()
-	if not _is_test_run:
-		var save_manager := get_node_or_null("/root/SaveManager")
-		if save_manager:
-			save_manager.save_game()
+	_autosave()
 	if winner.is_alive():
 		winner.play_victory()
 	match_finished.emit(winner, result)

@@ -79,6 +79,37 @@ func _init() -> void:
 	_check(gs.money == 0 and gs.reputation == 0 and bm.last_winnings == 0, "treino não paga nem muda a reputação")
 	_check(bm.player_data.satiety == 100.0 and bm.player_data.wear == 0.0, "treino não cansa o galo")
 	bm.get_parent().queue_free()
+	await process_frame
+
+	# Abandonar no meio cansa o galo; treino não devolve curas; luta decidida não se desfaz.
+	gs.reset_new_game()
+	gs.heal_uses_left = 0
+	bm = _open_fight("ze_do_brejo")
+	await process_frame
+	bm._is_test_run = true
+	bm._on_fight_confirmed(true)
+	_check(gs.heal_uses_left == 0, "treino não devolve os usos de cura")
+	bm.get_parent().queue_free()
+	await process_frame
+	bm = _open_fight("ze_do_brejo")
+	await process_frame
+	bm._is_test_run = true
+	bm._on_fight_confirmed()
+	await create_timer(1.2).timeout
+	bm.forfeit()
+	_check(bm.player_data.wear > 0.0 and bm.player_data.satiety < 100.0, "abandonar no meio cansa o galo")
+	bm.get_parent().queue_free()
+	await process_frame
+	bm = _open_fight("ze_do_brejo")
+	await process_frame
+	bm._is_test_run = true
+	bm._on_fight_confirmed()
+	await create_timer(1.2).timeout
+	bm._running = false
+	bm._wins[bm.enemy_rooster] = 1
+	bm._finish_round(bm.enemy_rooster, BattleManager.RoundEndReason.KNOCKOUT, true)
+	bm.forfeit()  # Sair bem na hora do nocaute.
+	_check(bm._match_over and gs.reputation == -1, "sair depois do nocaute conta a derrota")
 
 	print("FASE5_OK" if _failures == 0 else "FASE5_FALHOU (%d)" % _failures)
 	quit(_failures)

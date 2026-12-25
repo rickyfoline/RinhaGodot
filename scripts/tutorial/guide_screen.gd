@@ -61,6 +61,7 @@ func _ready() -> void:
 	bottom.add_child(restart_button)
 	bottom.add_child(close_button)
 	select(0)
+	close_button.grab_focus.call_deferred()
 
 
 func select(index: int) -> void:
