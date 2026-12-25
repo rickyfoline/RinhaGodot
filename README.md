@@ -153,7 +153,7 @@ godot --headless --path . --script res://tests/test_phase0.gd
 
 ## Fase 6 — Loja Agro
 
-- No Comércio, aperte **E** na porta da **Loja Agro**. Ir à loja no meio da arena não zera o progresso. Buteco e Banca seguem "em breve".
+- No Comércio, aperte **E** na porta da **Loja Agro**. Ir à loja no meio da arena não zera o progresso. O Buteco dá a missão da marmita; a Banca segue "em breve".
 - Tela de loja genérica (`scripts/shops/shop_screen.gd` + `ShopData`): lista, detalhe do item, confirmação "Comprar X por R$Y?", avisos de saldo insuficiente e Bolso cheio. As outras lojas usam a mesma tela com outro `.tres` em `data/shops/`.
 - Itens (`data/items/`, editáveis no Inspector):
 
