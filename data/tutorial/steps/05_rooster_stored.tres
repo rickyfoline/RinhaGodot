@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TutorialStep" format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial/tutorial_step.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+event = &"rooster_stored"
+target = &"steal"
+title = "Seu primeiro galo"
+text = "Você ainda não tem galo. Pegue um no Bairro com E e leve no colo até o galinheiro. Sua reputação cai um pouco."
+order = 4
+only_character = 2

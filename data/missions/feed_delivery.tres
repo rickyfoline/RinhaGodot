@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MissionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"feed_delivery"
+title = "Frete de ração"
+giver = "Seu Tonho"
+description = "Seu Tonho comprou 2 sacos na Loja Agro, mas as costas não deixam carregar. Leve um de cada vez até ele."
+offer_line = "Minha coluna não é mais a mesma. Busca meus dois sacos lá na Loja Agro? Pago o frete direitinho."
+done_line = "Isso que é braço! Aqui está o frete."
+kind = 1
+item_name = "saco de ração"
+item_name_plural = "sacos de ração"
+item_visual = &"sack"
+points = PackedVector3Array(12.6, 0, 2.0, 13.6, 0, 2.0)
+return_to_giver = false
+reward_money = 15
+reward_reputation = 1
+order = 1

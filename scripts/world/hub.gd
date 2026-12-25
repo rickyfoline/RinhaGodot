@@ -6,12 +6,14 @@ extends Node3D
 ##   • Bairro (oeste): casinhas e vizinhos (no futuro dá para roubar galos e perder reputação).
 ##   • Comércio (leste): Loja Agro, Buteco e Banca.
 ##   • Fazenda (norte): o celeiro e a arena de rinha.
-## Cada porta/vizinho é um Interactable. Por enquanto só a arena funciona;
-## o resto mostra "em breve".
+## Cada porta/vizinho é um Interactable. O que ainda não existe mostra "em breve".
+## Vizinhos, Buteco e Celeiro dão missões (MissionRunner).
 
 ## Onde o jogador aparece quando a cena abre (&"start", &"coop" ou &"arena").
 ## A arena preenche isto antes de voltar ao mundo.
 static var spawn_point: StringName = &"start"
+## Voltando da arena pelo botão "Ver serviços": abre o Quadro ao chegar.
+static var open_missions_on_arrival := false
 
 const ARENA_SCENE := "res://scenes/combat/match_arena.tscn"
 
@@ -45,6 +47,12 @@ var coop_screen: CoopScreen
 var shop_screen: ShopScreen
 ## Mercado Negro aberto (null = fechado).
 var market_screen: MarketScreen
+## Conversa, quadro de missões ou guia aberto (null = fechado).
+var overlay: CanvasLayer
+## Missões no mundo: objetos, prazo e sinais.
+var missions: MissionRunner
+## Nome de quem dá missão → posição.
+var giver_positions := {}
 ## Saco de ração do quintal: E põe as rações no Bolso (1 vez por jogo). null depois de pego.
 var feed_sack: Interactable
 ## Galos que dá para carregar no colo (os do jogador e os dos vizinhos).
@@ -71,11 +79,15 @@ func _ready() -> void:
 	_ensure_game_started()
 	_build_world()
 	var arrived_at_coop := spawn_point == &"coop"
+	if open_missions_on_arrival:
+		open_missions_on_arrival = false
+		open_missions.call_deferred()
 	_place_player()
 	player.interactable_changed.connect(hud.show_prompt)
 	player.drop_handler = _on_player_drop
 	player.grab_filter = _can_grab
 	player.carried_changed.connect(func(_item: Grabbable) -> void: _refresh_carry_prompt())
+	_start_missions()
 	hud.refresh(_game_state(), farm_arena)
 	var money_hud := get_node_or_null("/root/MoneyHud")
 	if money_hud:
@@ -88,6 +100,213 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if player.carrying:
 		_refresh_carry_prompt()
+	_watch_tutorial_moves()
+	_refresh_trackers()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_screen_open():
+		return
+	if event.is_action_pressed("missions"):
+		open_missions()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("guide"):
+		open_guide()
+		get_viewport().set_input_as_handled()
+
+
+func is_screen_open() -> bool:
+	return coop_screen != null or shop_screen != null or market_screen != null or overlay != null
+
+
+# --- Missões e tutorial --------------------------------------------------------
+
+func _start_missions() -> void:
+	missions = MissionRunner.new()
+	missions.name = "Missions"
+	add_child(missions)
+	missions.message.connect(hud.toast)
+	missions.finished.connect(_on_mission_finished)
+	missions.time_up.connect(_on_mission_time_up)
+	missions.setup(player, giver_positions)
+	hud.waypoint.player = player
+	hud.skip_tutorial_pressed.connect(Tutorial.skip)
+	var gs := _game_state()
+	if gs:
+		gs.missions_changed.connect(_autosave)
+		gs.tutorial_changed.connect(_on_tutorial_changed)
+
+
+func _on_tutorial_changed() -> void:
+	var gs := _game_state()
+	if Tutorial.is_active():
+		Sounds.play(&"pickup", -4.0)
+	if gs.tutorial.get("events", []).is_empty():  # Refazer: conta os movimentos de novo.
+		_walked = 0.0
+		_turned = 0.0
+	_autosave()
+
+
+var _walked := 0.0
+var _turned := 0.0
+var _last_yaw := 0.0
+
+
+## Andar, girar a câmera e pular: só interessam enquanto são o passo atual.
+func _watch_tutorial_moves() -> void:
+	var step := Tutorial.current_step()
+	var yaw := player.camera_yaw.rotation.y
+	if step:
+		match step.event:
+			&"moved":
+				_walked += Vector2(player.velocity.x, player.velocity.z).length() * get_process_delta_time()
+				if _walked > 3.0:
+					Tutorial.notify(&"moved")
+			&"camera_turned":
+				_turned += absf(angle_difference(_last_yaw, yaw))
+				if _turned > 0.6:
+					Tutorial.notify(&"camera_turned")
+			&"jumped":
+				if player.velocity.y > 2.0:
+					Tutorial.notify(&"jumped")
+	_last_yaw = yaw
+
+
+func _refresh_trackers() -> void:
+	hud.refresh_quest_hint()
+	missions.paused = is_screen_open()
+	var step := Tutorial.current_step()
+	hud.show_tutorial_step(step, Tutorial.step_number(), Tutorial.steps().size())
+	var mission := MissionLog.active()
+	var timed := mission != null and mission.time_limit > 0.0 and MissionLog.is_started()
+	hud.show_mission(mission, MissionLog.objective_text(), ceili(missions.time_left) if timed else -1)
+	var target := missions.target_position()
+	if target == Vector3.INF and step:
+		target = _tutorial_target(step.target)
+	hud.waypoint.target = target if not is_screen_open() else Vector3.INF
+
+
+## Lugar do passo do tutorial: o Interactable mais perto com aquela ação.
+func _tutorial_target(action: StringName) -> Vector3:
+	if action == &"steal" and player.carrying and player.carrying.has_meta("steal_owner"):
+		return COOP_DROP_POINT
+	var best := Vector3.INF
+	for item in interactables:
+		if is_instance_valid(item) and action != &"" and item.action == action:
+			if best == Vector3.INF or player.global_position.distance_to(item.global_position) < player.global_position.distance_to(best):
+				best = item.global_position
+	return best
+
+
+## Abre uma tela por cima do mundo e trava o jogador até ela fechar.
+func _open_overlay(screen: CanvasLayer) -> void:
+	overlay = screen
+	screen.connect(&"closed", _on_overlay_closed)
+	add_child(screen)
+	_set_player_enabled(false)
+	hud.show_prompt(null)
+
+
+func _on_overlay_closed() -> void:
+	overlay = null
+	_set_player_enabled(true)
+	hud.show_prompt(player._target)
+	hud.refresh(_game_state(), farm_arena)
+
+
+func open_missions() -> void:
+	if is_screen_open():
+		return
+	var screen := MissionScreen.new()
+	screen.mission_changed.connect(missions.rebuild)
+	_open_overlay(screen)
+
+
+func open_guide() -> void:
+	if not is_screen_open():
+		_open_overlay(GuideScreen.new())
+
+
+func _say(speaker: String, text: String, highlight := "", choices := [["Fechar", Callable()]]) -> void:
+	var dialog := DialogBox.new()
+	dialog.speaker = speaker
+	dialog.text = text
+	dialog.highlight = highlight
+	dialog.choices = choices
+	_open_overlay(dialog)
+
+
+## Conversa com quem dá missão: entrega, lembrete, oferta ou papo.
+func talk_to(giver: String) -> void:
+	if is_screen_open():
+		return
+	var mission := MissionLog.active()
+	if mission:
+		if missions.visit(giver):
+			return
+		if mission.giver == giver:
+			if MissionLog.objective_done():
+				missions.finish()
+			elif mission.kind == MissionData.Kind.VISIT and not MissionLog.is_started():
+				missions.start_visits()
+			else:
+				_say(giver, mission.description, MissionLog.objective_text())
+			return
+	var offer := MissionLog.for_giver(giver)
+	if offer == null:
+		_say(giver, "Dia bonito para cuidar da criação, né?")
+	elif MissionLog.cooldown_left(offer) > 0:
+		_say(giver, "Por enquanto está tudo em ordem. Passe aqui daqui a pouco.",
+			"%s volta em %s" % [offer.title, UiStyle.clock(MissionLog.cooldown_left(offer))])
+	elif mission:
+		_say(giver, "Tenho um serviço, mas termine \"%s\" primeiro." % mission.title)
+	else:
+		_say(giver, offer.offer_line, "%s: %s" % [offer.title, offer.reward_text()],
+			[["Aceitar", accept_mission.bind(offer)], ["Agora não", Callable()]])
+
+
+## Aceitou na conversa. Quem dá a encomenda está na frente: já sai com ela na mão.
+func accept_mission(mission: MissionData) -> void:
+	if not MissionLog.accept(mission):
+		return
+	missions.rebuild()
+	if mission.kind == MissionData.Kind.VISIT:
+		missions.start_visits()
+	else:
+		hud.toast("Missão aceita: %s" % mission.title)
+
+
+func _on_mission_finished(mission: MissionData, reward: String) -> void:
+	_autosave()
+	_show_mission_done.call_deferred(mission, reward)
+
+
+func _show_mission_done(mission: MissionData, reward: String) -> void:
+	if is_screen_open():
+		return
+	var card := ModalCard.new()
+	card.speaker = "Serviço feito!"
+	card.text = "%s\n%s: \"%s\"" % [mission.title, mission.giver, mission.done_line]
+	card.image = load("res://art/ui/icons/trophy.png")
+	card.rewards = [["coin", "+R$ %d" % mission.reward_money, UiStyle.GREEN],
+		["star", "%+d" % mission.reward_reputation, UiStyle.GOLD]]
+	card.highlight = "Missão completa! %s" % reward
+	card.footnote = "Disponível de novo em %s" % UiStyle.clock(roundi(mission.cooldown))
+	card.choices = [["Continuar", Callable()]]
+	_open_overlay(card)
+
+
+func _on_mission_time_up(mission: MissionData) -> void:
+	if is_screen_open():
+		return
+	var card := ModalCard.new()
+	card.speaker = "O prazo acabou"
+	card.text = "As %s esfriaram antes de chegar. Nada se perde: pegue outras com %s." % [mission.item_name_plural, mission.giver]
+	card.accent = UiStyle.RED
+	card.image = load("res://art/ui/icons/envelope.png") if ResourceLoader.exists("res://art/ui/icons/envelope.png") \
+		else load("res://art/ui/icons/notebook.png")
+	card.choices = [["Fechar", Callable()]]
+	_open_overlay(card)
 
 
 # --- Pegar e soltar (Fase 2) -------------------------------------------------
@@ -100,7 +319,9 @@ func _refresh_carry_prompt() -> void:
 	var text := ""
 	var item := player.carrying
 	if item:
-		if item.has_meta("steal_owner") and is_near_coop_drop(player.global_position):
+		if missions.can_deliver(item):
+			text = "E: Entregar %s" % item.display_name
+		elif item.has_meta("steal_owner") and is_near_coop_drop(player.global_position):
 			text = "E: Guardar %s no galinheiro" % item.display_name
 		else:
 			text = "E: Soltar %s" % item.display_name
@@ -124,6 +345,8 @@ func _can_grab(item: Grabbable) -> bool:
 
 ## Soltar o galo roubado perto do galinheiro completa o roubo; longe, ele só cai no chão.
 func _on_player_drop(item: Grabbable) -> bool:
+	if missions.deliver(item):
+		return true
 	if not item.has_meta("steal_owner") or not is_near_coop_drop(player.global_position):
 		return false
 	return _store_stolen_rooster(item)
@@ -143,6 +366,7 @@ func _store_stolen_rooster(item: Grabbable) -> bool:
 	var data: RoosterData = item.get_meta("data")
 	gs.add_rooster(data)
 	gs.stolen_from.append(owner_name)
+	Tutorial.notify(&"rooster_stored")
 	gs.reputation -= int(info[2])
 	item.remove_meta("steal_owner")
 	interactables.erase(item.pickup)
@@ -164,6 +388,7 @@ func _take_feed_sack() -> void:
 		hud.toast("Bolso cheio: não dá para pegar a ração.")
 		return
 	gs.feed_sack_stored = true
+	Tutorial.notify(&"feed_sack")
 	var node: Node3D = feed_sack.get_meta("visual")
 	if is_instance_valid(node):
 		node.queue_free()
@@ -218,13 +443,17 @@ func _on_used(item: Interactable) -> void:
 			open_market()
 		&"feed_sack":
 			_take_feed_sack()
+		&"board":
+			open_missions()
+		&"neighbor", &"bar", &"barn":
+			talk_to(item.get_meta("giver"))
 		_:
 			hud.toast("%s: em breve!" % item.prompt)
 
 
 ## Galinheiro: voltar a ele zera o progresso da arena (regra do GDD) e abre a tela do slot.
 func open_coop() -> void:
-	if coop_screen or shop_screen:
+	if is_screen_open():
 		return
 	ArenaRun.reset()
 	coop_screen = CoopScreen.new()
@@ -239,7 +468,7 @@ func open_coop() -> void:
 
 ## Abre a tela de uma loja (a arena não zera: sair para comprar mantém o progresso).
 func open_shop(shop: ShopData) -> void:
-	if shop_screen or coop_screen or shop == null:
+	if is_screen_open() or shop == null:
 		return
 	shop_screen = ShopScreen.new()
 	shop_screen.shop = shop
@@ -251,7 +480,7 @@ func open_shop(shop: ShopData) -> void:
 
 ## Mercado Negro: vender galos.
 func open_market() -> void:
-	if shop_screen or coop_screen or market_screen:
+	if is_screen_open():
 		return
 	market_screen = MarketScreen.new()
 	market_screen.closed.connect(_on_market_closed)
@@ -270,6 +499,7 @@ func _on_market_closed() -> void:
 
 func _on_shop_closed() -> void:
 	shop_screen = null
+	Tutorial.notify(&"shop_closed")
 	_set_player_enabled(true)
 	hud.show_prompt(player._target)
 	hud.refresh(_game_state(), farm_arena)
@@ -280,6 +510,7 @@ func _on_shop_closed() -> void:
 
 func _on_coop_closed() -> void:
 	coop_screen = null
+	Tutorial.notify(&"coop_closed")
 	_set_player_enabled(true)
 	hud.show_prompt(player._target)
 	hud.refresh(_game_state(), farm_arena)
@@ -294,6 +525,7 @@ func _set_player_enabled(enabled: bool) -> void:
 	player.set_process_unhandled_input(enabled)
 	if not enabled:
 		player.velocity = Vector3.ZERO
+		player._rotating_camera = false  # O botão direito pode ser solto com a tela aberta.
 
 
 func _enter_arena() -> void:
@@ -312,6 +544,7 @@ func _enter_arena() -> void:
 		hud.toast("%s está exausto. Deixe ele descansar no galinheiro." % rooster.nickname)
 		Sounds.play(&"error")
 		return
+	Tutorial.notify(&"arena_entered")
 	BattleManager.next_player_data = rooster
 	BattleManager.next_arena = farm_arena
 	BattleManager.next_fight_index = ArenaRun.next_fight(farm_arena)
@@ -353,6 +586,7 @@ func _build_world() -> void:
 	_build_farm()
 	_build_border()
 	_scatter_details()
+	_build_mission_board()
 	_flush_boxes()
 
 
@@ -532,7 +766,27 @@ func _neighbor(pos: Vector3, yaw: float, name_text: String, seed: int, shirt: Co
 		add_child(character)
 		character.look = look
 	_sign(pos + Vector3(0, 2.1, 0), name_text, 36, Color("ffffff"))
-	_add_interactable(pos, "Conversar com %s" % name_text, &"neighbor", false, 1.4)
+	_add_giver(pos, "Conversar com %s" % name_text, &"neighbor", name_text, 1.4)
+
+
+## Lugar ou pessoa que dá missão. O nome é o mesmo do campo `giver` da MissionData.
+func _add_giver(pos: Vector3, prompt: String, action: StringName, giver: String, radius := 1.6) -> void:
+	_add_interactable(pos, prompt, action, true, radius).set_meta("giver", giver)
+	giver_positions[giver] = pos
+
+
+## Quadro de Serviços na esquina das duas estradas.
+func _build_mission_board() -> void:
+	var pos := Vector3(2.9, 0, 7.4)
+	var wood := Color("8a5a32")
+	for side in [-0.75, 0.75]:
+		_box(pos + Vector3(side, 0.9, 0), Vector3(0.14, 1.8, 0.14), wood.darkened(0.2), false)
+	_box(pos + Vector3(0, 1.25, 0), Vector3(1.6, 1.0, 0.12), wood)
+	_box(pos + Vector3(0, 1.85, 0), Vector3(1.9, 0.14, 0.4), Color("b5553a"), false)
+	for note in [[-0.5, 1.45, "fff2c0"], [0.02, 1.38, "ffffff"], [0.5, 1.48, "ffe08a"], [-0.28, 1.02, "ffffff"], [0.32, 1.0, "fff2c0"]]:
+		_box(pos + Vector3(note[0], note[1], 0), Vector3(0.34, 0.3, 0.16), Color(note[2]), false)
+	_sign(pos + Vector3(0, 2.3, 0), "Quadro de Serviços", 40)
+	_add_interactable(pos, "Ver o Quadro de Serviços", &"board", true, 1.7)
 
 
 func _build_yard() -> void:
@@ -668,7 +922,10 @@ func _build_shops() -> void:
 		var door := _house(s[0], s[1], s[2], s[3], facing, s[6])
 		# Placa grande na fachada.
 		_sign(Vector3(s[0].x, s[1].y - 0.45, s[0].z + facing * (s[1].z * 0.5 + 0.15)), s[4], 52, Color("ffe9a0"))
-		_add_interactable(door, s[4], s[5], s[5] in [&"farm_store", &"black_market"])
+		if s[5] == &"bar":
+			_add_giver(door, "Conversar no %s" % s[4], s[5], s[4])
+		else:
+			_add_interactable(door, s[4], s[5], s[5] in [&"farm_store", &"black_market"])
 	# Mesinhas do buteco.
 	for x in [16.5, 20.5]:
 		_box(Vector3(x, 0.4, 1.8), Vector3(0.9, 0.8, 0.9), Color("d0d0d0"))
@@ -683,7 +940,7 @@ func _build_farm() -> void:
 	_fence(Vector3(10.5, 0, -20), Vector3(30, 0, -20))  # abertura para a arena
 	# Celeiro vermelho.
 	_house(Vector3(-10, 0, -30), Vector3(8, 4.5, 6), Color("b33a2e"), Color("e8e0d0"), 1, Color("f2ede1"))
-	_add_interactable(Vector3(-10, 0, -26), "Celeiro", &"barn", false)
+	_add_giver(Vector3(-10, 0, -26), "Ler o bilhete do Celeiro", &"barn", "Celeiro")
 	for i in 4:
 		_box(Vector3(-15.5 + i * 1.3, 0.5, -24.5), Vector3(1.1, 1.0, 1.1), Color("e2c35a"))  # fardos de feno
 	# Arena: anel de tábuas com uma abertura voltada para a estrada.

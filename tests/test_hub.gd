@@ -21,6 +21,7 @@ func _frames(n: int) -> void:
 func _init() -> void:
 	await process_frame
 	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
+	Tutorial.enabled = false  # sem cartões de dica no meio do teste
 	var gs: Node = root.get_node("GameState")
 	gs.reset_new_game()
 	var arena := load("res://data/world/farm_arena.tres") as ArenaData
@@ -76,12 +77,12 @@ func _init() -> void:
 	# (a direção depende da câmera; só garante que ninguém afunda no chão)
 	_check(player.global_position.y > -0.2, "andar não atravessa o chão")
 
-	# Loja ainda não existe: "em breve".
+	# A Banca ainda não existe: "em breve".
 	for item in hub.interactables:
-		if item.action == &"bar":
+		if item.action == &"newsstand":
 			item.interact(player)
 			break
-	_check(hub.hud.toast_text().contains("em breve"), "Buteco mostra 'em breve'")
+	_check(hub.hud.toast_text().contains("em breve"), "Banca mostra 'em breve'")
 
 	# Galinheiro: zera a arena e abre a tela do slot (o jogador fica parado).
 	for item in hub.interactables:

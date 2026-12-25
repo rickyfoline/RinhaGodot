@@ -42,3 +42,8 @@ static func use_heal(game_state: Node, rooster: RoosterData) -> String:
 	var before := rooster.tiredness
 	rooster.tiredness = maxf(rooster.tiredness - item.tiredness_relief, 0.0)
 	return "%s: cansaço −%d (restam %d usos neste intervalo)." % [item.display_name, roundi(before - rooster.tiredness), game_state.heal_uses_left]
+
+
+## Nome do ícone do item em res://art/ui/icons/.
+static func icon_name(item: ItemData) -> String:
+	return "corn" if item.id == &"feed_corn" else String(item.id)

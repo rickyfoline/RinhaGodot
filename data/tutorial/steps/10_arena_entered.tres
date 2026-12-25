@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TutorialStep" format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial/tutorial_step.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+event = &"arena_entered"
+target = &"arena"
+title = "A rinha"
+text = "Quando o galo estiver pronto, entre na Arena da Fazenda. Lá você pode treinar sem risco."
+order = 9

@@ -8,6 +8,12 @@ extends Node
 
 signal money_changed(value: int)
 signal reputation_changed(value: int)
+## Missão aceita, avançada, entregue ou abandonada (MissionLog).
+signal missions_changed
+## O passo do tutorial mudou (Tutorial).
+signal tutorial_changed
+## O tutorial foi terminado e o prêmio pago.
+signal tutorial_rewarded(amount: int)
 
 ## Tipo de personagem escolhido na Fase 1.
 enum CharacterType { NONE, HEIR, NOBODY }
@@ -40,13 +46,15 @@ var egg: Dictionary = {}
 var time_offset: float = 0.0
 ## Vizinhos que já tiveram o galo roubado (Fase 1, Zé Ninguém).
 var stolen_from: Array[String] = []
-## Valor apostado na luta atual (Fase 5).
-var current_bet: int = 0
 ## Curas que ainda dá para usar até a próxima luta (GDD: até 2 entre as lutas).
 const HEAL_USES_PER_BREAK := 2
 var heal_uses_left: int = HEAL_USES_PER_BREAK
 ## O saco de ração do quintal já foi guardado no galinheiro (Fase 2; 1 vez por jogo).
 var feed_sack_stored: bool = false
+## Missões (ver MissionLog): {"active", "progress", "picked", "cooldowns", "done"}.
+var missions: Dictionary = {}
+## Tutorial (ver o autoload Tutorial): {"finished", "events", "tips"}.
+var tutorial: Dictionary = {}
 
 
 ## Volta tudo ao estado de um jogo novo.
@@ -58,13 +66,14 @@ func reset_new_game() -> void:
 	inventory = {}
 	inventory_capacity = 6
 	arena_progress = {}
-	current_bet = 0
 	heal_uses_left = HEAL_USES_PER_BREAK
 	stolen_from = []
 	coop_slots = 2
 	active_index = 0
 	egg = {}
 	feed_sack_stored = false
+	missions = {}
+	tutorial = {}
 
 
 ## Começa um jogo novo com o personagem escolhido na Fase 1.
@@ -148,28 +157,10 @@ func remove_item(id: StringName, amount := 1) -> bool:
 	return true
 
 
-## Aposta antes da luta: tira o valor do saldo. Retorna false se não há dinheiro.
-func place_bet(amount: int) -> bool:
-	if amount < 0 or amount > money:
-		return false
-	money -= amount
-	current_bet = amount
-	return true
-
-
-## Desfaz a aposta (devolve o dinheiro), por exemplo se a luta for cancelada.
-func cancel_bet() -> void:
-	money += current_bet
-	current_bet = 0
-
-
-## Fecha a aposta no fim da luta: paga o que o jogador ganhou e muda a reputação.
-## Retorna o dinheiro recebido.
-func settle_bet(winnings: int, reputation_change: int) -> int:
-	money += winnings
+## Fecha uma luta: soma o prêmio e muda a reputação.
+func apply_match_result(prize: int, reputation_change: int) -> void:
+	money += prize
 	reputation += reputation_change
-	current_bet = 0
-	return winnings
 
 
 ## Converte o estado num dicionário simples (para salvar em JSON).
@@ -188,6 +179,8 @@ func to_dict() -> Dictionary:
 		"active_index": active_index,
 		"egg": egg.duplicate(true),
 		"feed_sack_stored": feed_sack_stored,
+		"missions": missions.duplicate(true),
+		"tutorial": tutorial.duplicate(true),
 	}
 
 
@@ -210,3 +203,5 @@ func from_dict(data: Dictionary) -> void:
 	active_index = int(data.get("active_index", 0))
 	egg = data.get("egg", {})
 	feed_sack_stored = bool(data.get("feed_sack_stored", false))
+	missions = data.get("missions", {})
+	tutorial = data.get("tutorial", {})

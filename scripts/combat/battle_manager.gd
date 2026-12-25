@@ -19,12 +19,12 @@ extends Node
 
 ## Por que o round acabou.
 enum RoundEndReason { KNOCKOUT, TIME_LEAD, TIME_DRAW, EXHAUSTION }
-## Resultado da luta para o jogador (decide o pagamento da aposta, GDD seção 4).
+## Resultado da luta para o jogador (decide a parte do prêmio, GDD seção 4).
 enum MatchResult {
-	WIN_KNOCKOUT,  ## Venceu o round decisivo por nocaute: leva 100% do montante.
+	WIN_KNOCKOUT,  ## Venceu o round decisivo por nocaute: leva 100% do prêmio.
 	WIN_POINTS,    ## Venceu no tempo (por saldo de vida): leva 75%.
 	LOSS_PARTIAL,  ## Perdeu sem ser nocauteado no round decisivo: recebe 10%.
-	LOSS_TOTAL,    ## Perdeu por nocaute no round decisivo: perde tudo.
+	LOSS_TOTAL,    ## Perdeu por nocaute no round decisivo: não ganha nada.
 }
 
 ## Emitido no fim da luta, com o vencedor e o resultado para o jogador.
@@ -53,11 +53,8 @@ const RAGE_STATUS := preload("res://data/status/rage.tres")
 const BLEED_STATUS := preload("res://data/status/bleed.tres")
 
 @export var rules: MatchRules
-## Pagamento da aposta e reputação (Fase 5).
+## Prêmio e reputação por resultado (Fase 5).
 @export var economy: EconomyRules
-## Só para testar a cena sozinha com F6: se o jogador estiver sem dinheiro, ganha
-## este valor para poder apostar. Na luta de verdade (vinda do mundo) não vale.
-@export var test_money: int = 50
 @export var player_rooster: Rooster
 @export var enemy_rooster: Rooster
 @export var hud: MatchHud
@@ -100,8 +97,15 @@ var round_time_left := 0.0
 
 var _running := false
 var _choosing := false
-var _betting := false
+## Mostrando o cartão antes da luta (Lutar / Treinar / Voltar).
+var _previewing := false
+## Luta de treino: sem prêmio, reputação, cansaço nem progresso na arena.
+var is_training := false
 var _match_over := false
+## true assim que a luta está decidida (antes de a tela de resultado aparecer).
+var _decided := false
+var _decided_winner: Rooster
+var _decided_result := -1
 var _wins := {}            # Rooster -> rounds ganhos
 var _cooldowns := {}       # Rooster -> segundos até o próximo ataque ficar pronto
 var _start_transforms := {}  # Rooster -> posição inicial (cada round recomeça dali)
@@ -109,7 +113,6 @@ var _empowered := {}
 var _in_break := true       # Intervalo entre rounds (inclui o "ROUND 1"): dá para usar item de luta.
 var _fight_item_used := false
 var _queued_item: ItemData
-var _last_bet := 0
 var _last_player_won := false       # Rooster -> AbilityData da Bicada Certeira esperando o próximo ataque
 
 
@@ -158,12 +161,15 @@ func _ready() -> void:
 	if info != "":
 		hud.set_fight_info(info)
 	hud.go_to_world_pressed.connect(_on_go_to_world)
+	hud.see_missions_pressed.connect(func() -> void:
+		Hub.open_missions_on_arrival = true
+		_on_go_to_world())
 	hud.ability_pressed.connect(func(slot: int) -> void: try_activate_ability(player_rooster, slot))
 	hud.ability_chosen.connect(_on_ability_chosen)
 	hud.next_match_pressed.connect(_on_next_match)
 	hud.back_to_coop_pressed.connect(_on_back_to_coop)
-	hud.bet_confirmed.connect(_on_bet_confirmed)
-	hud.bet_cancelled.connect(_on_bet_cancelled)
+	hud.fight_confirmed.connect(_on_fight_confirmed)
+	hud.fight_cancelled.connect(_on_fight_cancelled)
 	hud.heal_item_pressed.connect(use_heal_item)
 	hud.item_pressed.connect(use_fight_item)
 	if camera is ArenaCamera:
@@ -176,7 +182,7 @@ func _ready() -> void:
 		_set_player_slots([player_abilities[clampi(last_choice, 0, player_abilities.size() - 1)]])
 	else:
 		_set_player_slots(player_data.abilities)
-	_open_bet()
+	_open_fight_card()
 
 
 func _set_player_slots(list: Array) -> void:
@@ -187,13 +193,13 @@ func _set_player_slots(list: Array) -> void:
 	hud.set_abilities(player_slots)
 
 
-## Testes e simulação: troca as habilidades do galo pela da lista `player_abilities` e abre a aposta.
+## Testes e simulação: troca as habilidades do galo pela da lista `player_abilities` e abre o cartão da luta.
 func _on_ability_chosen(index: int) -> void:
 	if index < 0 or index >= player_abilities.size() or _running or _match_over:
 		return
 	last_choice = index
 	_set_player_slots([player_abilities[index]])
-	_open_bet()
+	_open_fight_card()
 
 
 ## Galo esgotado (fadiga no máximo): não luta. Mostra a saída para o galinheiro ou o mundo.
@@ -204,39 +210,34 @@ func _show_exhausted() -> void:
 		arena_data != null)
 
 
-## Janela de aposta (Fase 5). Confirmar começa a luta; Cancelar volta à escolha da habilidade.
-func _open_bet() -> void:
+## Cartão antes da luta: oponente, prêmio por resultado e os botões Lutar, Treinar e Voltar.
+func _open_fight_card() -> void:
 	if not player_data.can_fight(rules.max_fatigue):
 		_show_exhausted()
 		return
-	var game_state := _game_state()
-	if _is_test_run and game_state and game_state.money <= 0:
-		game_state.money = test_money
-	_betting = true
-	hud.show_bet_modal(game_state.money if game_state else 0, opponent.display_name, economy)
+	_previewing = true
+	hud.show_fight_card(opponent, economy)
+	Tutorial.show_tip_once(&"fight", hud)
 
 
-func _on_bet_confirmed(amount: int) -> void:
-	if not _betting:
+func _on_fight_confirmed(training := false) -> void:
+	if not _previewing:
 		return
-	var game_state := _game_state()
-	if game_state and not game_state.place_bet(amount):
-		return
-	_betting = false
-	hud.hide_bet_modal()
+	_previewing = false
+	is_training = training
+	hud.hide_fight_card()
 	start_match()
 
 
-func _on_bet_cancelled() -> void:
-	if not _betting:
+func _on_fight_cancelled() -> void:
+	if not _previewing:
 		return
-	_betting = false
-	hud.hide_bet_modal()
-	# Desistiu antes de lutar: volta ao mundo (luta avulsa de teste: abre a aposta de novo).
+	# Desistiu antes de lutar: volta ao mundo (luta avulsa de teste: o cartão continua aberto).
 	if _is_test_run:
-		_open_bet()
-	else:
-		_on_go_to_world()
+		return
+	_previewing = false
+	hud.hide_fight_card()
+	_on_go_to_world()
 
 
 func _game_state() -> Node:
@@ -245,13 +246,11 @@ func _game_state() -> Node:
 
 
 func start_match() -> void:
-	var gs := _game_state()
-	if gs:
-		gs.heal_uses_left = gs.HEAL_USES_PER_BREAK  # Curas: até 2 por intervalo entre lutas.
 	_wins[player_rooster] = 0
 	_wins[enemy_rooster] = 0
 	round_number = 0
 	_match_over = false
+	_decided = false
 	hud.set_wins(0, 0, rules.rounds_to_win)
 	start_round()
 
@@ -337,32 +336,56 @@ func _process(delta: float) -> void:
 			_perform_attack(attacker, _opponent_of(attacker))
 
 
+## Abandonar uma luta em andamento (R ou "Sair para o menu"). Valendo prêmio, o galo se
+## cansa como se tivesse lutado. Luta já decidida é fechada com o resultado que teve.
+func forfeit() -> void:
+	if _match_over or _previewing or round_number == 0:
+		return
+	if _decided:
+		_finish_match(_decided_winner, _decided_result)
+		return
+	_running = false
+	if not is_training:
+		_wear_rooster()
+		_autosave()
+
+
+func _wear_rooster() -> void:
+	player_data.apply_match_fatigue(player_rooster.current_fatigue, rules.wear_per_match)
+	player_data.satiety = maxf(player_data.satiety - rules.satiety_per_match, 0.0)
+
+
+func _autosave() -> void:
+	var save_manager := get_node_or_null("/root/SaveManager")
+	if save_manager and not _is_test_run:
+		save_manager.save_game()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match event.keycode:
 		KEY_R:
-			# Reinicia a cena inteira (luta nova do zero), com os mesmos lutadores.
-			# Luta não terminada: a aposta volta para o jogador.
-			var game_state := _game_state()
-			if game_state and not _match_over:
-				game_state.cancel_bet()
-			if _is_test_run:
-				get_tree().reload_current_scene()
+			# Recomeça a luta do zero, com os mesmos lutadores. Luta que já acabou não se repete por aqui.
+			if _match_over or _decided:
 				return
-			next_player_data = player_data
-			next_opponent = opponent
+			forfeit()
+			if not _is_test_run:
+				next_player_data = player_data
+				next_opponent = opponent
+				next_arena = arena_data
+				next_fight_index = fight_index
 			get_tree().reload_current_scene()
 		KEY_SPACE:
-			if not _betting:
+			if not _previewing:
 				try_activate_ability(player_rooster, 0)
 		KEY_F:
 			use_fight_item()
 		KEY_1, KEY_KP_1:
-			if not _betting:
+			if not _previewing:
 				try_activate_ability(player_rooster, 0)
 		KEY_2, KEY_KP_2:
-			if not _betting:
+			if not _previewing:
 				try_activate_ability(player_rooster, 1)
 
 
@@ -491,6 +514,8 @@ func try_activate_ability(rooster: Rooster, slot := 0) -> bool:
 	rooster.set_mana(rooster.current_mana - ability.mana_cost)
 	rooster.show_ability(ability.display_name + "!", ability.color)
 	Sounds.play(&"ability")
+	if rooster == player_rooster:
+		Tutorial.mark_seen(&"ability_used")
 	_shake_camera(0.7)
 	var target := _opponent_of(rooster)
 	match ability.kind:
@@ -516,9 +541,26 @@ func try_activate_ability(rooster: Rooster, slot := 0) -> bool:
 func _refresh_ability_buttons() -> void:
 	for slot in player_slots.size():
 		hud.set_ability_ready(_running and can_afford_ability(player_rooster, slot), slot)
+	_refresh_ability_callout()
+
+
+## Na primeira vez que há mana para uma habilidade, um balão ensina a tecla.
+func _refresh_ability_callout() -> void:
+	var ready_slot := -1
+	if _running and not Tutorial.has_seen(&"ability_used"):
+		for slot in player_slots.size():
+			if can_afford_ability(player_rooster, slot):
+				ready_slot = slot
+				break
+	if ready_slot < 0:
+		if hud.ability_callout:
+			hud.set_ability_callout("")
+	elif hud.ability_callout == null:
+		hud.set_ability_callout("Mana suficiente! Aperte %d" % (ready_slot + 1))
 
 
 func _clear_effects() -> void:
+	hud.set_ability_callout("")
 	_empowered.clear()
 	for rooster: Rooster in [player_rooster, enemy_rooster]:
 		if rooster.status:
@@ -566,6 +608,10 @@ func _finish_round(winner: Rooster, reason: RoundEndReason, ends_match: bool) ->
 		hud.set_wins(_wins[player_rooster], _wins[enemy_rooster], rules.rounds_to_win)
 	var who := "" if winner == null else ("\nround seu" if winner == player_rooster else "\nround do oponente")
 	hud.flash_message(headline + who, Color(1.0, 0.85, 0.2) if winner == player_rooster else Color(0.95, 0.45, 0.4), rules.round_break - 0.3)
+	if winner and (ends_match or _wins[winner] >= rules.rounds_to_win):
+		_decided = true
+		_decided_winner = winner
+		_decided_result = -1
 	await get_tree().create_timer(0.4).timeout
 	if winner and winner.is_alive():
 		winner.play_victory()
@@ -590,6 +636,9 @@ func _end_match_by_exhaustion() -> void:
 	for rooster: Rooster in [player_rooster, enemy_rooster]:
 		rooster.fighting = false
 		rooster.wants_to_attack = false
+	_decided = true
+	_decided_winner = winner
+	_decided_result = MatchResult.LOSS_PARTIAL if player_out else MatchResult.WIN_POINTS
 	var who := "seu galo" if player_out else "o oponente"
 	hud.flash_message("ESGOTADO!\n%s não aguenta mais" % who, Color(0.95, 0.45, 0.4) if player_out else Color(1.0, 0.85, 0.2), rules.round_break - 0.3)
 	await get_tree().create_timer(rules.round_break).timeout
@@ -597,37 +646,35 @@ func _end_match_by_exhaustion() -> void:
 
 
 func _finish_match(winner: Rooster, forced_result := -1) -> void:
+	if _match_over:
+		return
 	_match_over = true
 	if forced_result >= 0:
 		result = forced_result as MatchResult
 	else:
 		result = match_result_for(winner == player_rooster, _last_round_reason == RoundEndReason.KNOCKOUT)
 	var game_state := _game_state()
-	var bet: int = game_state.current_bet if game_state else 0
-	# Luta valendo dinheiro desgasta: o que subiu de fadiga vira cansaço, mais o desgaste fixo,
-	# e o galo gasta saciedade. Luta com aposta 0 (treino) não gasta nada.
-	if bet > 0 or not rules.free_fights_cost_nothing:
-		player_data.apply_match_fatigue(player_rooster.current_fatigue, rules.wear_per_match)
-		player_data.satiety = maxf(player_data.satiety - rules.satiety_per_match, 0.0)
-	last_winnings = economy.winnings(bet, result)
-	last_reputation_change = economy.reputation_for(result)
-	if arena_data:
+	# A luta desgasta: o que subiu de fadiga vira cansaço, mais o desgaste fixo, e o galo
+	# gasta saciedade. Treino não gasta nada, mas também não paga nem conta para a arena.
+	if not is_training or not rules.training_costs_nothing:
+		_wear_rooster()
+	last_winnings = 0 if is_training else economy.prize_for(opponent.prize_money, result)
+	last_reputation_change = 0 if is_training else economy.reputation_for(result)
+	if arena_data and not is_training:
 		arena_completed = ArenaRun.record_result(arena_data, fight_index, winner == player_rooster)
 		if arena_completed:
 			last_winnings += arena_data.completion_money
 			last_reputation_change += arena_data.completion_reputation
 			# GDD: vencer uma arena completa = +1 estrela no galo (máx. 4; cada uma dá +10 de mana inicial).
 			player_data.stars = mini(player_data.stars + 1, RoosterData.MAX_STARS)
+	if game_state and not is_training:
+		game_state.heal_uses_left = game_state.HEAL_USES_PER_BREAK  # Curas: até 2 entre lutas.
 	if game_state:
-		game_state.settle_bet(last_winnings, last_reputation_change)
-	_last_bet = bet
+		game_state.apply_match_result(last_winnings, last_reputation_change)
 	_last_player_won = winner == player_rooster
 	Sounds.play(&"victory" if _last_player_won else &"defeat")
 	_show_result()
-	if not _is_test_run:
-		var save_manager := get_node_or_null("/root/SaveManager")
-		if save_manager:
-			save_manager.save_game()
+	_autosave()
 	if winner.is_alive():
 		winner.play_victory()
 	match_finished.emit(winner, result)
@@ -646,7 +693,7 @@ func _show_result() -> void:
 	var heal_text := ""
 	if heal and gs.heal_uses_left > 0:
 		heal_text = "Usar %s (×%d)" % [heal.display_name, gs.item_count(heal.id)]
-	hud.show_result_screen(result, _wins[player_rooster], _wins[enemy_rooster], _last_bet,
+	hud.show_result_screen(result, _wins[player_rooster], _wins[enemy_rooster], is_training,
 		last_winnings, last_reputation_change, _result_extra_text(_last_player_won),
 		arena_data != null, arena_completed, player_data.can_fight(rules.max_fatigue), heal_text)
 
@@ -658,6 +705,8 @@ func _result_extra_text(player_won: bool) -> String:
 		return "ARENA COMPLETA! Bônus R$%d, reputação +%d e %s agora tem %d★" % [arena_data.completion_money,
 			arena_data.completion_reputation, player_data.nickname, player_data.stars]
 	var next := ArenaRun.next_fight(arena_data)
+	if is_training:
+		return "O treino não conta para a arena. Luta %d/%d continua esperando." % [next + 1, arena_data.fight_count()]
 	if player_won:
 		return "Próxima: Luta %d/%d contra %s" % [next + 1, arena_data.fight_count(), arena_data.opponents[next].display_name]
 	return "Tente de novo a Luta %d/%d" % [next + 1, arena_data.fight_count()]

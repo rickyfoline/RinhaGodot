@@ -22,6 +22,7 @@ func _frames(n: int) -> void:
 func _init() -> void:
 	await process_frame
 	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
+	Tutorial.enabled = false  # sem cartões de dica no meio do teste
 	var gs: Node = root.get_node("GameState")
 	gs.reset_new_game()
 	var rules := load("res://data/combat/match_rules.tres") as MatchRules
@@ -83,7 +84,6 @@ func _init() -> void:
 	_check(bm.hud.fight_info_label != null and bm.hud.fight_info_label.text.contains("Com fome"), "HUD avisa a fome na luta")
 	fighter.satiety = 60.0
 	bm._is_test_run = true  # não grava o save do jogador
-	gs.current_bet = 10  # luta valendo dinheiro (aposta 0 não gasta saciedade)
 	bm._wins = {bm.player_rooster: 2, bm.enemy_rooster: 0}
 	bm._finish_match(bm.player_rooster)
 	_check(is_equal_approx(fighter.satiety, 60.0 - rules.satiety_per_match), "luta gasta %d de saciedade" % roundi(rules.satiety_per_match))
@@ -115,13 +115,12 @@ func _init() -> void:
 	_check(panel != null, "galo esgotado vê a tela GALO ESGOTADO")
 	if panel:
 		_check(panel.find_child("Voltar*", true, false) is Button and panel.find_child("Ir*", true, false) is Button, "tela tem Voltar ao galinheiro e Ir ao mundo")
-	_check(not bm._choosing and not bm._betting, "não abre escolha de habilidade nem aposta")
+	_check(not bm._choosing and not bm._previewing, "não abre escolha de habilidade nem cartão")
 	# Resultado com o galo esgotado no fim: some o botão de lutar de novo.
 	tired.tiredness = 0.0
 	bm._is_test_run = true
 	bm._wins = {bm.player_rooster: 0, bm.enemy_rooster: 2}
 	bm.player_rooster.current_fatigue = 100.0
-	gs.current_bet = 10
 	bm._finish_match(bm.enemy_rooster)
 	await _frames(2)
 	var result_panel := bm.hud.get_node_or_null("ResultPanel")

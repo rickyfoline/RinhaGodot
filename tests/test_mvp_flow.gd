@@ -1,8 +1,8 @@
 extends SceneTree
 ## Playtest automático do critério de "pronto" do MVP (Fase 9):
 ##   godot --headless --path . --script res://tests/test_mvp_flow.gd
-## Menu → escolhe o Herdeiro → mundo → arena → 3 lutas com aposta (vence a 1,
-## perde a 2, repete e vence, vence a 3) → resultado da aposta → volta ao galinheiro.
+## Menu → escolhe o Herdeiro → mundo → arena → 3 lutas valendo prêmio (vence a 1,
+## perde a 2, repete e vence, vence a 3) → prêmio → volta ao galinheiro.
 ## As lutas rodam de verdade (acelerado); o teste só decide quem cai em cada round.
 
 var _failures := 0
@@ -22,6 +22,7 @@ func _frames(n: int) -> void:
 func _init() -> void:
 	await process_frame
 	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
+	Tutorial.enabled = false  # sem cartões de dica no meio do teste
 	var gs: Node = root.get_node("GameState")
 	gs.reset_new_game()
 
@@ -58,8 +59,8 @@ func _init() -> void:
 		bm._is_test_run = true
 		_check(bm.fight_index == expected_fight[i], "é a Luta %d/3 (%s)" % [expected_fight[i] + 1, bm.opponent.display_name])
 		var money_before: int = gs.money
-		bm._on_bet_confirmed(10)
-		_check(gs.money == money_before - 10, "aposta R$10 sai do saldo")
+		bm._on_fight_confirmed()
+		_check(gs.money == money_before, "lutar não custa dinheiro")
 		var won: bool = plan[i]
 		var finished := [false]
 		bm.match_finished.connect(func(_w, _r) -> void: finished[0] = true)
@@ -74,8 +75,8 @@ func _init() -> void:
 		_check(finished[0], "luta %d termina (%d frames)" % [i + 1, frames])
 		await _frames(3)
 		_check(bm._last_player_won == won, "luta %d: %s" % [i + 1, "vitória" if won else "derrota"])
-		_check(bm.last_winnings > 0 if won else bm.last_winnings == 0, "resultado da aposta: R$%d" % bm.last_winnings)
-		_check(gs.money >= money_before - 10 and (not won or gs.money > money_before), "saldo depois da luta: R$%d" % gs.money)
+		_check(bm.last_winnings > 0 if won else bm.last_winnings == 0, "prêmio: R$%d" % bm.last_winnings)
+		_check(gs.money == money_before + bm.last_winnings, "saldo depois da luta: R$%d" % gs.money)
 		_check(bm.hud.result_panel != null and bm.hud.result_panel.visible, "tela de resultado aparece")
 		if i < plan.size() - 1:
 			bm._on_next_match()

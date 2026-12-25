@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MissionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"healing_herbs"
+title = "Ervas de benzer"
+giver = "Nhá Rosa"
+description = "Nhá Rosa precisa de 6 ramos de erva que só nascem no campo entre o Bairro e a Fazenda."
+offer_line = "Pra benzer direito, a erva tem que ser do mato. Me traz seis ramos lá do campo?"
+done_line = "Cheirosas que só! Que Deus lhe pague, e eu também."
+kind = 0
+item_name = "erva"
+item_name_plural = "ervas"
+item_visual = &"herb"
+points = PackedVector3Array(-6, 0, -9, 5, 0, -13, -14, 0, -12, -25, 0, -14, 15, 0, -14, 26, 0, -12)
+return_to_giver = true
+reward_money = 14
+reward_reputation = 1
+order = 3

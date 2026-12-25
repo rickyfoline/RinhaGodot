@@ -12,5 +12,3 @@ reputation_knockout = 3
 reputation_points = 2
 reputation_loss_partial = 0
 reputation_loss_total = -1
-pot_multiplier = 2.0
-bet_step = 5

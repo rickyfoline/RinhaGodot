@@ -22,6 +22,7 @@ func _frames(n: int) -> void:
 func _init() -> void:
 	await process_frame
 	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
+	Tutorial.enabled = false  # sem cartões de dica no meio do teste
 	var gs: Node = root.get_node("GameState")
 	gs.reset_new_game()
 	var store := load("res://data/shops/farm_store.tres") as ShopData
@@ -98,7 +99,7 @@ func _init() -> void:
 	_check(not bm.can_use_fight_item(), "antes da luta começar não usa item")
 	bm.start_match()
 	await _frames(2)
-	_check(gs.heal_uses_left == 2, "começar a luta devolve os 2 usos de cura")
+	_check(gs.heal_uses_left == 0, "começar a luta não devolve as curas (só terminar uma luta valendo prêmio)")
 	_check(bm.hud.item_hint.visible and bm.hud.item_hint.text.contains("Pimenta"), "HUD mostra 'F: Pimenta'")
 	_check(bm.use_fight_item() and gs.item_count(&"pepper") == 1, "usa Pimenta no 'ROUND 1'")
 	_check(not bm.use_fight_item(), "não usa 2 vezes no mesmo intervalo")
@@ -116,7 +117,6 @@ func _init() -> void:
 	bm._running = false
 	bm._wins = {bm.player_rooster: 2, bm.enemy_rooster: 0}
 	bm.player_rooster.current_fatigue = 100.0  # termina esgotado
-	gs.current_bet = 10  # aposta 0 não deixaria cansaço
 	bm._finish_match(bm.player_rooster)
 	await _frames(2)
 	var panel := bm.hud.get_node("ResultPanel")
@@ -172,9 +172,9 @@ func _init() -> void:
 	await _frames(2)
 	_check(hub.shop_screen == null and hub.player.is_physics_processing(), "sair da loja solta o jogador")
 	for item in hub.interactables:
-		if item.action == &"bar":
+		if item.action == &"newsstand":
 			item.interact(hub.player)
-	_check(hub.hud.toast_text().contains("em breve"), "Buteco segue 'em breve'")
+	_check(hub.hud.toast_text().contains("em breve"), "Banca segue 'em breve'")
 
 	print("LOJA_OK" if _failures == 0 else "LOJA_FALHOU (%d)" % _failures)
 	quit(_failures)

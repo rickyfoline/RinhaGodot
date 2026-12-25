@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTopic" format=3]
+
+[ext_resource type="Script" path="res://scripts/tutorial/guide_topic.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"missions"
+title = "Missões"
+text = "Missões pagam sem precisar lutar. Você faz uma por vez.
+
+Quem tem serviço mostra um \"!\" em cima. Fale com a pessoa ou aceite pelo Quadro de Serviços (tecla M).
+
+Siga o marcador amarelo na tela. Um \"?\" mostra onde entregar. Depois de pronta, a missão volta em 5 minutos."
+order = 1

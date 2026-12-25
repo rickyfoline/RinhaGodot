@@ -22,6 +22,7 @@ func _arena(data: RoosterData, opponent_file := "ze_do_brejo") -> BattleManager:
 func _init() -> void:
 	await process_frame
 	root.get_node("SaveManager").enabled = false  # não mexe no save do jogador
+	Tutorial.enabled = false  # sem cartões de dica no meio do teste
 	var caipira := load("res://data/species/caipira.tres") as RoosterSpecies
 	var rules := load("res://data/combat/match_rules.tres") as MatchRules
 
@@ -38,11 +39,11 @@ func _init() -> void:
 	tired.wear = 100.0
 	_check(not tired.can_fight(), "fadiga máxima impede de lutar")
 
-	# Galo esgotado não abre a aposta.
+	# Galo esgotado não abre o cartão.
 	var bm := _arena(tired)
 	await process_frame
 	bm._on_ability_chosen(0)
-	_check(not bm._betting and bm.hud.bet_panel == null, "galo esgotado não entra na luta")
+	_check(not bm._previewing and bm.hud.fight_card == null, "galo esgotado não entra na luta")
 	bm.get_parent().queue_free()
 	await process_frame
 
@@ -53,8 +54,7 @@ func _init() -> void:
 	await process_frame
 	_check(is_equal_approx(bm.player_rooster.current_fatigue, 40.0), "luta começa com a fadiga do galo")
 	bm._on_ability_chosen(0)
-	root.get_node("GameState").money = 100
-	bm._on_bet_confirmed(5)  # aposta 0 não desgasta: aqui vale dinheiro
+	bm._on_fight_confirmed()
 	await create_timer(1.3).timeout
 	bm.player_rooster.current_health = 60.0
 	var fat_before := bm.player_rooster.current_fatigue
@@ -99,8 +99,7 @@ func _init() -> void:
 	bm = _arena(RoosterData.create(caipira, "Carijó"))
 	await process_frame
 	bm._on_ability_chosen(0)
-	root.get_node("GameState").money = 100
-	bm._on_bet_confirmed(5)  # aposta 0 não desgasta: aqui vale dinheiro
+	bm._on_fight_confirmed()
 	await create_timer(1.3).timeout
 	done = [null, -1]
 	bm.match_finished.connect(func(w: Rooster, r: int) -> void: done[0] = w; done[1] = r)

@@ -10,6 +10,7 @@ var shop: ShopData
 
 var _game_state: Node
 var _list: VBoxContainer
+var _picture: TextureRect
 var _name: Label
 var _desc: Label
 var _effect: Label
@@ -17,6 +18,7 @@ var _price: Label
 var _owned: Label
 var _message: Label
 var _confirm: PanelContainer
+var _blocker: ColorRect
 var _selected: ItemData
 var _item_buttons: Array[Button] = []
 var buy_button: Button
@@ -27,76 +29,77 @@ func _ready() -> void:
 	layer = 10
 	add_to_group("modal_screen")  # A pausa não abre por cima (o Esc aqui fecha a tela).
 	_game_state = get_node_or_null("/root/GameState")
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.45)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
-
-	var panel := _panel(Color("2f3a1e"), Color("9fc26a"))
-	panel.custom_minimum_size = Vector2(820, 470)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(UiStyle.shade())
+	var panel := UiStyle.panel()
+	panel.custom_minimum_size = Vector2(900, 520)
+	UiStyle.center(panel)
 	add_child(panel)
-	var root_box := VBoxContainer.new()
-	root_box.add_theme_constant_override("separation", 12)
+	var root_box := UiStyle.column(12)
 	panel.add_child(root_box)
-	var title := _label(34, Color("ffe9a0"))
-	title.text = shop.display_name if shop else "Loja"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root_box.add_child(title)
-	var greeting := _label(18, Color(1, 1, 1, 0.8))
-	greeting.text = shop.greeting if shop else ""
-	greeting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root_box.add_child(greeting)
+	close_button = UiStyle.button("Sair (Esc)", 0, 16)
+	close_button.pressed.connect(close)
+	root_box.add_child(UiStyle.header(shop.display_name if shop else "Loja", "Comércio do Interior", close_button, true))
+	var greeting_row := UiStyle.row(12)
+	root_box.add_child(greeting_row)
+	greeting_row.add_child(UiStyle.framed(UiStyle.portrait_texture("vendor"), 56))
+	var greeting := UiStyle.paragraph(shop.greeting if shop else "", 16)
+	greeting.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	greeting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	greeting_row.add_child(greeting)
 
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 18)
+	var columns := UiStyle.row(18)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_box.add_child(columns)
-	_list = VBoxContainer.new()
-	_list.custom_minimum_size = Vector2(320, 0)
-	_list.add_theme_constant_override("separation", 8)
+	_list = UiStyle.column(10)
+	_list.custom_minimum_size = Vector2(440, 0)
 	columns.add_child(_list)
-	var detail := VBoxContainer.new()
-	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail.add_theme_constant_override("separation", 8)
-	columns.add_child(detail)
-	_name = _label(26, Color("ffd35a"))
-	_desc = _label(18, Color.WHITE)
-	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_effect = _label(18, Color("b8f08a"))
-	_effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_price = _label(22, Color("ffe9a0"))
-	_owned = _label(18, Color(1, 1, 1, 0.75))
-	for l in [_name, _desc, _effect, _price, _owned]:
+	var card := UiStyle.card(UiStyle.BORDER_CREAM, 18)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(card)
+	var detail := UiStyle.column(8)
+	card.add_child(detail)
+	_picture = UiStyle.picture(null, 90)
+	_picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	detail.add_child(_picture)
+	_name = UiStyle.label("", 24, UiStyle.GOLD)
+	_desc = UiStyle.paragraph("", 15)
+	_effect = UiStyle.paragraph("", 15, UiStyle.GREEN)
+	_price = UiStyle.label("", 22, UiStyle.GREEN)
+	_owned = UiStyle.paragraph("", 14, UiStyle.SOFT)
+	for l: Label in [_name, _desc, _effect, _price, _owned]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		detail.add_child(l)
-
-	var bottom := HBoxContainer.new()
-	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom.add_theme_constant_override("separation", 14)
-	root_box.add_child(bottom)
-	buy_button = _button("Comprar")
-	close_button = _button("Sair (Esc)")
-	bottom.add_child(buy_button)
-	bottom.add_child(close_button)
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail.add_child(fill)
+	buy_button = UiStyle.button("Comprar", 240, 22, "PrimaryButton")
+	buy_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	buy_button.pressed.connect(ask_confirm)
-	close_button.pressed.connect(close)
-	_message = _label(18, Color("ffe9a0"))
+	detail.add_child(buy_button)
+	_message = UiStyle.paragraph("", 15, UiStyle.GOLD)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root_box.add_child(_message)
 
 	if shop:
 		for item in shop.items:
-			var b := _button("%s  —  R$%d" % [item.display_name, item.price])
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			var b := UiStyle.button("", 440, 18)
+			b.custom_minimum_size.y = 58
 			b.toggle_mode = true
+			b.add_theme_stylebox_override("pressed", UiStyle.box(UiStyle.WOOD_600, UiStyle.GOLD, 3, 16, 8, 0))
+			b.add_theme_color_override("font_pressed_color", UiStyle.GOLD)
+			b.icon = load("res://art/ui/icons/%s.png" % ItemCatalog.icon_name(item))
+			b.expand_icon = true
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.add_theme_constant_override("h_separation", 12)
+			b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			b.text = "%s  —  R$%d" % [item.display_name, item.price]
 			b.pressed.connect(select.bind(item))
 			_list.add_child(b)
 			_item_buttons.append(b)
 		if not shop.items.is_empty():
 			select(shop.items[0])
 	_refresh_detail()
+	Tutorial.show_tip_once(&"shop", self)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -106,35 +109,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			close()
 		get_viewport().set_input_as_handled()
-
-
-func _panel(bg: Color, border: Color) -> PanelContainer:
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = border
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(14)
-	style.set_content_margin_all(20)
-	panel.add_theme_stylebox_override("panel", style)
-	return panel
-
-
-func _label(size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color("1a1008"))
-	label.add_theme_constant_override("outline_size", 6)
-	return label
-
-
-func _button(text: String) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(150, 44)
-	b.add_theme_font_size_override("font_size", 20)
-	return b
 
 
 func select(item: ItemData) -> void:
@@ -155,45 +129,52 @@ func _refresh_detail() -> void:
 		buy_button.disabled = true
 		return
 	_name.text = _selected.display_name
+	_picture.texture = load("res://art/ui/icons/%s.png" % ItemCatalog.icon_name(_selected))
 	_desc.text = _selected.description
 	_effect.text = _selected.effect_text()
 	_price.text = "Preço: R$%d" % _selected.price
 	var money: int = _game_state.money if _game_state else 0
 	var owned: int = _game_state.item_count(_selected.id) if _game_state else 0
 	_owned.text = "No Bolso: %d  •  Seu dinheiro: R$%d" % [owned, money]
+	buy_button.text = "Comprar por R$ %d" % _selected.price
 	buy_button.disabled = false
 
 
 ## Pede confirmação antes de comprar (ou avisa por que não dá).
 func ask_confirm() -> void:
+	if _confirm:
+		return
 	if _selected == null or _game_state == null:
 		return
 	var reason := _cannot_buy_reason(_selected)
 	if reason != "":
 		_message.text = reason
 		return
-	_confirm = _panel(Color("1f160c"), Color("ffd35a"))
+	_blocker = UiStyle.shade(0.45)
+	add_child(_blocker)
+	_confirm = UiStyle.panel()
 	_confirm.name = "ConfirmPanel"
-	_confirm.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_confirm.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_confirm.grow_vertical = Control.GROW_DIRECTION_BOTH
+	UiStyle.center(_confirm)
 	add_child(_confirm)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	var box := UiStyle.column(12)
 	_confirm.add_child(box)
-	var q := _label(24, Color.WHITE)
-	q.text = "Comprar %s por R$%d?" % [_selected.display_name, _selected.price]
+	var picture := UiStyle.icon(ItemCatalog.icon_name(_selected), 84)
+	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(picture)
+	var q := UiStyle.label("Comprar %s?" % _selected.display_name, 24, UiStyle.GOLD)
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(q)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
+	var sum := UiStyle.paragraph("R$ %d  •  sobra R$ %d" % [_selected.price, _game_state.money - _selected.price], 16)
+	sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(sum)
+	var row := UiStyle.row(14, BoxContainer.ALIGNMENT_CENTER)
 	box.add_child(row)
-	var yes := _button("Sim")
-	yes.name = "Yes"
-	var no := _button("Não")
+	var no := UiStyle.button("Cancelar", 170, 20)
 	no.name = "No"
-	row.add_child(yes)
+	var yes := UiStyle.button("Confirmar", 170, 20, "PrimaryButton")
+	yes.name = "Yes"
 	row.add_child(no)
+	row.add_child(yes)
 	yes.pressed.connect(confirm_buy)
 	no.pressed.connect(cancel_confirm)
 	yes.grab_focus.call_deferred()
@@ -233,6 +214,7 @@ func confirm_buy() -> bool:
 func cancel_confirm() -> void:
 	if _confirm:
 		_confirm.queue_free()
+		_blocker.queue_free()
 		_confirm = null
 
 

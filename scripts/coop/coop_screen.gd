@@ -26,41 +26,34 @@ func _ready() -> void:
 	layer = 10
 	add_to_group("modal_screen")  # A pausa não abre por cima (o Esc aqui fecha a tela).
 	_game_state = get_node_or_null("/root/GameState")
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.45)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
-	var panel := UiStyle.panel(Color("3b2616"), Color("c9a46a"), 20)
-	UiStyle.center(panel)
-	add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
-	var title := UiStyle.label("Galinheiro", 34, Color("ffd35a"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	_slots_box = HBoxContainer.new()
-	_slots_box.add_theme_constant_override("separation", 16)
-	box.add_child(_slots_box)
-	var nest := HBoxContainer.new()
-	nest.alignment = BoxContainer.ALIGNMENT_CENTER
-	nest.add_theme_constant_override("separation", 14)
-	box.add_child(nest)
-	_nest_label = UiStyle.label("", 20, Color("fff2c0"))
+	add_child(UiStyle.shade())
+	var root_box := UiStyle.column(12)
+	UiStyle.center(root_box)
+	add_child(root_box)
+	var top := UiStyle.panel(UiStyle.WOOD_800, UiStyle.BORDER_CREAM, 12)
+	root_box.add_child(top)
+	close_button = UiStyle.button("Fechar (Esc)", 0, 16)
+	close_button.pressed.connect(close)
+	top.add_child(UiStyle.header("Galinheiro", "Entrar aqui reinicia o progresso da arena", close_button, true))
+	_slots_box = UiStyle.row(20, BoxContainer.ALIGNMENT_CENTER)
+	root_box.add_child(_slots_box)
+	var nest_card := UiStyle.card(UiStyle.WOOD_600, 10)
+	root_box.add_child(nest_card)
+	var nest := UiStyle.row(14)
+	nest_card.add_child(nest)
+	nest.add_child(UiStyle.icon("nest", 46))
+	_nest_label = UiStyle.paragraph("", 15)
+	_nest_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_nest_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nest.add_child(_nest_label)
 	egg_button = UiStyle.button("Pôr ovo", 200, 20)
 	egg_button.pressed.connect(egg_action)
 	nest.add_child(egg_button)
-	_message = UiStyle.label("", 18, Color("ffe9a0"))
+	_message = UiStyle.paragraph("", 16, UiStyle.GOLD, 900)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.custom_minimum_size = Vector2(900, 0)
-	box.add_child(_message)
-	close_button = UiStyle.button("Fechar (Esc)", 200, 20)
-	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	close_button.pressed.connect(close)
-	box.add_child(close_button)
+	root_box.add_child(_message)
 	refresh()
+	Tutorial.show_tip_once(&"coop", self)
 
 
 func _process(delta: float) -> void:
@@ -113,79 +106,99 @@ func refresh() -> void:
 func _slot_panel(index: int) -> Control:
 	var list := roosters()
 	var active: bool = index == _game_state.active_index and index < list.size()
-	var panel := UiStyle.panel(Color("2a1a0e"), Color("ffd35a") if active else Color("6b4a2c"), 14)
-	panel.custom_minimum_size = Vector2(440, 0)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	var panel := UiStyle.panel(UiStyle.WOOD_800, UiStyle.GOLD if active else UiStyle.WOOD_600, 16)
+	panel.custom_minimum_size = Vector2(500, 0)
+	var box := UiStyle.column(8)
 	panel.add_child(box)
 	if index >= list.size():
-		box.add_child(UiStyle.label("Baia %d: vazia" % (index + 1), 22, Color(1, 1, 1, 0.6)))
-		box.add_child(UiStyle.label("Roube um galo no Bairro ou\nchoque um ovo no ninho.", 18, Color(1, 1, 1, 0.5)))
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		for label: Label in [UiStyle.eyebrow("Baia %d" % (index + 1), UiStyle.SOFT), UiStyle.label("Vazia", 26, UiStyle.SOFT),
+				UiStyle.paragraph("Roube um galo no Bairro ou\nchoque um ovo no ninho.", 16, UiStyle.SOFT)]:
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			box.add_child(label)
 		slot_buttons.append({})
 		return panel
 	var r: RoosterData = list[index]
 	var now := _now()
-	var header := "Baia %d: %s (%s, %s) %s" % [index + 1, r.nickname, r.species.display_name, r.origin_text(),
-		"★".repeat(r.stars) if r.stars > 0 else ""]
-	box.add_child(UiStyle.label(header, 20, Color("fff2c0")))
+	var head := UiStyle.row(14)
+	box.add_child(head)
+	head.add_child(UiStyle.framed(UiStyle.rooster_texture(r), 86, UiStyle.BORDER_CREAM))
+	var names := UiStyle.column(0)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(names)
+	names.add_child(UiStyle.eyebrow("Baia %d%s" % [index + 1, " • vai para a luta" if active else ""],
+		UiStyle.GOLD if active else UiStyle.SOFT))
+	names.add_child(UiStyle.label("%s %s" % [r.nickname, "★".repeat(r.stars)], 26))
+	names.add_child(UiStyle.paragraph("%s • %s" % [r.species.display_name, r.origin_text()], 14, UiStyle.SOFT))
 	var skills := ", ".join(PackedStringArray(r.abilities.map(func(a: AbilityData) -> String: return a.display_name)))
-	box.add_child(UiStyle.label("Habilidades: %s" % (skills if skills != "" else "nenhuma"), 17, Color("9fd3ff")))
-	for entry in [["Saciedade", r.satiety, Color("6cc24a")], ["Cansaço", r.tiredness, Color("f0a030")], ["Desgaste", r.wear, Color("b0503a")]]:
+	names.add_child(UiStyle.paragraph(skills if skills != "" else "Sem habilidade", 14, UiStyle.BLUE, 300))
+	for entry in [["Saciedade", r.satiety, UiStyle.GREEN], ["Cansaço", r.tiredness, UiStyle.ORANGE], ["Desgaste", r.wear, UiStyle.RED]]:
 		box.add_child(_bar_row(entry[0], entry[1], entry[2]))
 	var s := r.stats
-	var state := "pronto" if r.can_fight() else "EXAUSTO"
+	var stats := UiStyle.row(6)
+	box.add_child(stats)
+	for entry in [["%d" % roundi(s.health), "Vida"], ["%.0f" % s.strength, "Força"], ["%d%%" % roundi(s.accuracy), "Precisão"],
+			["%.2f" % s.attack_speed, "Veloc."], ["%d%%" % roundi(r.performance(hunger_max_penalty) * 100.0), "Desemp."]]:
+		var cell := UiStyle.card(UiStyle.WOOD_900, 4)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var lines := UiStyle.column(0)
+		cell.add_child(lines)
+		for label: Label in [UiStyle.label(entry[0], 20), UiStyle.paragraph(entry[1], 12, UiStyle.SOFT)]:
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.autowrap_mode = TextServer.AUTOWRAP_OFF
+			lines.add_child(label)
+		stats.add_child(cell)
+	var state := "Pronto" if r.can_fight() else "EXAUSTO"
 	if r.is_resting(now):
 		var left := r.rest_seconds_left(now)
-		state = "descansando %d:%02d" % [left / 60, left % 60]
-	box.add_child(UiStyle.label("Vida %d • Força %.1f • Precisão %d%% • Vel. %.2f\nCrítico %d%% • Estamina %d • Desempenho %d%% • %s" % [
-		roundi(s.health), s.strength, roundi(s.accuracy), s.attack_speed, roundi(s.critical_chance), roundi(s.stamina),
-		roundi(r.performance(hunger_max_penalty) * 100.0), state], 16))
+		state = "Descansando %d:%02d" % [left / 60, left % 60]
+	box.add_child(UiStyle.paragraph("%s  •  Crítico %d%%  •  Estamina %d" % [state, roundi(s.critical_chance), roundi(s.stamina)],
+		13, UiStyle.GREEN if r.can_fight() else UiStyle.RED))
 	var grid := GridContainer.new()
 	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
 	box.add_child(grid)
 	var feed_name := rules.feed_item.display_name if rules and rules.feed_item else "Ração"
-	var feed := UiStyle.button("Alimentar (%s ×%d)" % [feed_name, feed_count()], 210, 16)
+	var feed := UiStyle.button("Alimentar ×%d" % feed_count(), 228, 17)
+	feed.tooltip_text = feed_name
 	feed.disabled = feed_count() <= 0 or r.satiety >= 99.5
 	feed.pressed.connect(feed_rooster.bind(r))
-	var rest_b := UiStyle.button("Descansar", 210, 16)
+	var rest_b := UiStyle.button("Descansar", 228, 17)
 	rest_b.disabled = r.tiredness <= 0.01 or r.is_resting(now)
 	if r.is_resting(now):
 		rest_b.text = "Descansando…"
 	rest_b.pressed.connect(rest_rooster.bind(r))
 	var heal := ItemCatalog.first_owned(_game_state, ItemData.Kind.HEAL)
-	var heal_b := UiStyle.button("%s ×%d" % [heal.display_name if heal else "Vitamina", _game_state.item_count(heal.id) if heal else 0], 210, 16)
+	var heal_b := UiStyle.button("Vitamina ×%d" % (_game_state.item_count(heal.id) if heal else 0), 228, 17)
 	heal_b.disabled = heal == null or r.tiredness <= 0.01 or _game_state.heal_uses_left <= 0
 	heal_b.pressed.connect(heal_rooster.bind(r))
-	var pick := UiStyle.button("Vai para a luta ✓" if active else "Levar para a luta", 210, 16)
+	var pick := UiStyle.button("Escolhido ✓" if active else "Levar para a luta", 228, 17)
 	pick.disabled = active
 	pick.pressed.connect(set_active.bind(index))
 	for b in [feed, rest_b, heal_b, pick]:
+		b.custom_minimum_size.y = 46
 		grid.add_child(b)
 	slot_buttons.append({"feed": feed, "rest": rest_b, "heal": heal_b, "pick": pick})
 	return panel
 
 
 func _bar_row(title: String, value: float, color: Color) -> Control:
-	var row := HBoxContainer.new()
-	var name_label := UiStyle.label(title, 17)
-	name_label.custom_minimum_size = Vector2(100, 0)
+	var row := UiStyle.row(10)
+	var name_label := UiStyle.paragraph(title, 14)
+	name_label.custom_minimum_size = Vector2(90, 0)
 	row.add_child(name_label)
 	var bar := ProgressBar.new()
 	bar.max_value = 100
 	bar.value = value
-	bar.custom_minimum_size = Vector2(250, 18)
+	bar.custom_minimum_size = Vector2(0, 12)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.set_corner_radius_all(5)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0, 0, 0, 0.45)
-	back.set_corner_radius_all(5)
-	bar.add_theme_stylebox_override("fill", fill)
-	bar.add_theme_stylebox_override("background", back)
+	bar.add_theme_stylebox_override("fill", UiStyle.box(color, color, 0, 6, 0, 0))
 	row.add_child(bar)
-	var v := UiStyle.label(str(roundi(value)), 17)
-	v.custom_minimum_size = Vector2(40, 0)
+	var v := UiStyle.paragraph(str(roundi(value)), 14)
+	v.custom_minimum_size = Vector2(34, 0)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(v)
 	return row
@@ -296,7 +309,19 @@ func hatch_egg() -> RoosterData:
 	Sounds.play(&"victory", -6.0)
 	_message.text = "Nasceu %s! Galo criado vale mais no Mercado Negro." % chick.nickname
 	refresh()
+	_show_hatched(chick)
 	return chick
+
+
+## Aviso "O ovo chocou!" com o retrato do filhote.
+func _show_hatched(chick: RoosterData) -> void:
+	var card := ModalCard.new()
+	card.speaker = "O ovo chocou!"
+	card.text = _message.text
+	card.image = UiStyle.rooster_texture(chick)
+	card.choices = [["Continuar", Callable()]]
+	add_child(card)
+	card.layer = 15
 
 
 func message_text() -> String:

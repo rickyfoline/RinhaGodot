@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Pausa (autoload "PauseMenu"): Esc ou P no mundo ou na luta.
-## Retomar, Opções e Sair para o menu (salva antes; na luta em andamento, a aposta volta).
+## Retomar, Guia do Criador, Opções e Sair para o menu (salva antes; luta em andamento não conta).
 ## Não abre por cima de telas como galinheiro e loja (grupo "modal_screen"), que usam o Esc para fechar.
 
 const MAIN_MENU := "res://ui/main_menu.tscn"
@@ -11,6 +11,8 @@ var _root: Control
 var _box: VBoxContainer
 var _options: OptionsPanel
 var resume_button: Button
+var guide_button: Button
+var missions_button: Button
 
 
 func _ready() -> void:
@@ -21,23 +23,30 @@ func _ready() -> void:
 	_root.visible = false
 	add_child(_root)
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.55)
+	shade.color = UiStyle.SCRIM
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(shade)
-	var panel := UiStyle.panel()
+	var panel := UiStyle.panel(UiStyle.WOOD_800, UiStyle.BORDER_CREAM, 22)
 	UiStyle.center(panel)
 	_root.add_child(panel)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 14)
 	panel.add_child(_box)
-	var title := UiStyle.label("Pausa", 48, Color("ffd35a"))
+	var title := UiStyle.label("Pausa", 40, UiStyle.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(title)
-	resume_button = UiStyle.button("Retomar")
+	resume_button = UiStyle.button("Retomar", 260, 22, "PrimaryButton")
+	missions_button = UiStyle.button("Missões (M)")
+	missions_button.pressed.connect(_open_missions)
+	guide_button = UiStyle.button("Guia do Criador")
+	guide_button.pressed.connect(_open_guide)
 	var options_button := UiStyle.button("Opções")
 	var quit_button := UiStyle.button("Sair para o menu")
-	for b in [resume_button, options_button, quit_button]:
+	for b in [resume_button, missions_button, guide_button, options_button, quit_button]:
 		_box.add_child(b)
+	var saved := UiStyle.paragraph("Jogo salvo automaticamente", 13, UiStyle.SOFT)
+	saved.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_box.add_child(saved)
 	resume_button.pressed.connect(resume)
 	options_button.pressed.connect(_open_options)
 	quit_button.pressed.connect(quit_to_menu)
@@ -55,6 +64,11 @@ func can_pause() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_open() and _options == null and _guide == null and missions_button.visible \
+			and event.is_action_pressed("missions"):
+		get_viewport().set_input_as_handled()
+		_open_missions()
+		return
 	if not event.is_action_pressed("pause"):
 		return
 	if is_open():
@@ -68,7 +82,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## O Quadro só existe no mundo (não no meio da luta).
+func _open_missions() -> void:
+	var hub := get_tree().current_scene as Hub
+	resume()
+	if hub:
+		hub.open_missions()
+
+
 func open() -> void:
+	missions_button.visible = get_tree().current_scene is Hub
 	_root.visible = true
 	get_tree().paused = true
 	resume_button.grab_focus.call_deferred()
@@ -76,8 +99,28 @@ func open() -> void:
 
 func resume() -> void:
 	_close_options()
+	if _guide:
+		_guide.close()
 	_root.visible = false
 	get_tree().paused = false
+
+
+var _guide: GuideScreen
+
+
+func _open_guide() -> void:
+	if _guide:
+		return
+	_guide = GuideScreen.new()
+	_guide.closed.connect(_on_guide_closed)
+	_box.get_parent().visible = false  # O teclado não alcança os botões da pausa.
+	_root.add_child(_guide)
+
+
+func _on_guide_closed() -> void:
+	_guide = null
+	_box.get_parent().visible = true
+	guide_button.grab_focus.call_deferred()
 
 
 func _open_options() -> void:
@@ -95,14 +138,14 @@ func _close_options() -> void:
 	_box.get_parent().visible = true
 
 
-## Sai para o menu principal. Luta em andamento: devolve a aposta. Depois salva.
+## Sai para o menu principal e salva. Luta em andamento é abandonada: sem prêmio e o galo se cansa.
 func quit_to_menu() -> void:
 	var gs := get_node_or_null("/root/GameState")
 	var scene := get_tree().current_scene
-	if gs and scene and String(scene.name) == "MatchArena":
-		var bm := scene.get_node_or_null("BattleManager")
-		if bm and not bm._match_over and gs.current_bet > 0:
-			gs.cancel_bet()
+	if scene:
+		var bm := scene.get_node_or_null("BattleManager") as BattleManager
+		if bm:
+			bm.forfeit()  # Sair no meio não desfaz a luta.
 	var save := get_node_or_null("/root/SaveManager")
 	if save and gs and gs.has_game():
 		save.save_game()
