@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1_ability")
 display_name = "Esporada"
-description = "Abre um corte: o oponente sangra 3,5 de vida por segundo durante 6 s. Boa para usar cedo."
+description = "Abre um corte: o oponente sangra 4,2 de vida por segundo durante 6 s. Use assim que acender."
 kind = 1
 mana_cost = 70.0
 color = Color(0.95, 0.3, 0.3, 1)
-bleed_damage_per_second = 3.5
+bleed_damage_per_second = 4.2
 duration = 6.0

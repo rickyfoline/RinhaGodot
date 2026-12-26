@@ -39,8 +39,8 @@ const ABILITY_POOL := [
 ]
 ## Atributos que variam de galo para galo (o resto vem igual da espécie).
 const RANDOM_FIELDS := ["health", "stamina", "strength", "accuracy", "attack_speed", "critical_chance", "miss_chance"]
-## Variação sorteada em volta da espécie (0,15 = de −15% a +15%).
-const STAT_SPREAD := 0.15
+## Variação sorteada em volta da espécie (0,08 = de −8% a +8%).
+const STAT_SPREAD := 0.08
 ## Chance de nascer com 2 habilidades.
 const TWO_ABILITIES_CHANCE := 0.35
 const NAMES := ["Pintado", "Brasa", "Tição", "Faísca", "Zarolho", "Canela", "Trovão", "Bicudo",

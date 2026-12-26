@@ -152,6 +152,9 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
 	move_and_slide()
+	# Os galos andam: o alvo mais próximo muda sem ninguém entrar ou sair da área.
+	if _nearby.size() > 1:
+		_pick_target()
 	if direction.length() > 0.05:
 		# O VoxelCharacter olha para +Z; gira o corpo (não a câmera) para a direção.
 		var target_yaw := atan2(direction.x, direction.z)
