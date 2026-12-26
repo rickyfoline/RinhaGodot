@@ -120,4 +120,4 @@ offset_top = 16.0
 offset_right = 900.0
 offset_bottom = 60.0
 theme_override_colors/font_color = Color(0.2, 0.13, 0.08, 1)
-text = "WASD andar  •  Shift correr  •  Espaço pular  •  botão direito + mouse gira a câmera  •  1 Herdeiro  •  2 Zé Ninguém"
+text = "WASD andar  •  Shift correr  •  Espaço pular  •  mouse gira a câmera  •  1 Herdeiro  •  2 Zé Ninguém"

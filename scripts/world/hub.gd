@@ -532,9 +532,9 @@ func _on_coop_closed() -> void:
 func _set_player_enabled(enabled: bool) -> void:
 	player.set_physics_process(enabled)
 	player.set_process_unhandled_input(enabled)
+	player.mouse_look = enabled
 	if not enabled:
 		player.velocity = Vector3.ZERO
-		player._rotating_camera = false  # O botão direito pode ser solto com a tela aberta.
 
 
 func _enter_arena() -> void:

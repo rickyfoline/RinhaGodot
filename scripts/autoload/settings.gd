@@ -16,8 +16,19 @@ var tips: bool = true
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # F11 também vale na pausa.
 	load_settings()
 	apply()
+
+
+## F11 alterna a tela cheia em qualquer tela do jogo.
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.keycode == KEY_F11:
+		fullscreen = not fullscreen
+		save_settings()
+		apply()
+		get_viewport().set_input_as_handled()
 
 
 func load_settings() -> void:

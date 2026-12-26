@@ -7,5 +7,5 @@ script = ExtResource("1_script")
 event = &"camera_turned"
 target = &""
 title = "Olhe em volta"
-text = "Segure o botão direito do mouse e arraste para girar a câmera. A roda do mouse aproxima."
+text = "Mova o mouse para girar a câmera; a roda aproxima. Segure Alt para soltar o cursor e clicar."
 order = 1

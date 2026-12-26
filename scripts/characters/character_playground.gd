@@ -1,7 +1,7 @@
 extends Node3D
 ## Pátio de teste da animação do personagem (sem rig). Abra
 ## scenes/characters/character_playground.tscn e aperte F6.
-## WASD/setas andam, Shift corre, Espaço pula, botão direito + mouse gira a
+## WASD/setas andam, Shift corre, Espaço pula, mouse gira a
 ## câmera, 1 = Herdeiro, 2 = Zé Ninguém. O jogador é o mesmo do hub
 ## (scenes/player/player.tscn); a animação está no nó Animator dele.
 

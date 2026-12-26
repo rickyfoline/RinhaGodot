@@ -9,7 +9,7 @@ title = "Andar e interagir"
 text = "W A S D ou setas: andar. Shift: correr. Espaço: pular.
 
 E: interagir, pegar e soltar.
-Botão direito do mouse: girar a câmera. Roda: aproximar.
+Mover o mouse: girar a câmera. Roda: aproximar. Segure Alt para usar o cursor. F11: tela cheia.
 
 Tab: mapa. M: missões. H: este guia. Esc ou P: pausa."
 order = 0

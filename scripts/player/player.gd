@@ -5,8 +5,8 @@ extends CharacterBody3D
 ## pelo nó Animator (CharacterAnimator: pulinhos, achatar/esticar e balanços, sem rig).
 ##
 ## Controles: WASD/setas andam (relativo à câmera), Shift corre, Espaço pula,
-## E interage com a porta/objeto mais perto, ou pega/solta um objeto (Grabbable). Mouse gira a câmera (botão direito
-## segurado), roda do mouse aproxima/afasta.
+## E interage com a porta/objeto mais perto, ou pega/solta um objeto (Grabbable). Mouse gira a câmera (Alt solta o
+## cursor), roda do mouse aproxima/afasta.
 
 ## Emitido quando o alvo de interação muda (null = nada por perto). A HUD do mundo mostra o texto.
 signal interactable_changed(target: Interactable)
@@ -26,7 +26,10 @@ signal carried_changed(item: Grabbable)
 @export var carry_speed_multiplier: float = 0.85
 
 @export_group("Câmera")
-@export var mouse_sensitivity: float = 0.005
+@export var mouse_sensitivity: float = 0.0035
+
+## Falso quando há uma tela aberta: o cursor volta a aparecer e a câmera não gira.
+var mouse_look := true
 @export var min_pitch_deg: float = -60.0
 @export var max_pitch_deg: float = -8.0
 @export var min_zoom: float = 3.0
@@ -45,7 +48,6 @@ var drop_handler: Callable
 ## Quem decide se dá para pegar (ex.: galinheiro cheio impede roubar). Recebe o Grabbable.
 var grab_filter: Callable
 var _nearby: Array[Interactable] = []
-var _rotating_camera := false
 
 @onready var body: VoxelCharacter = $Body
 @onready var animator: CharacterAnimator = $Animator
@@ -69,19 +71,31 @@ func _ready() -> void:
 	camera.current = true
 
 
+## O mouse fica preso ao jogo para girar a câmera; segurar Alt solta o cursor.
+func _process(_delta: float) -> void:
+	var wanted := Input.MOUSE_MODE_CAPTURED if mouse_look and not Input.is_key_pressed(KEY_ALT) \
+		else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != wanted:
+		Input.mouse_mode = wanted
+
+
+## Pausa (o _process para) e troca de cena devolvem o cursor.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_EXIT_TREE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			_rotating_camera = mb.pressed
-		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			spring_arm.spring_length = clampf(spring_arm.spring_length - 0.5, min_zoom, max_zoom)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			spring_arm.spring_length = clampf(spring_arm.spring_length + 0.5, min_zoom, max_zoom)
-	elif event is InputEventMouseMotion and _rotating_camera:
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
-		camera_yaw.rotate_y(-motion.relative.x * mouse_sensitivity)
-		camera_pitch.rotation.x = clampf(camera_pitch.rotation.x - motion.relative.y * mouse_sensitivity,
+		camera_yaw.rotate_y(-motion.screen_relative.x * mouse_sensitivity)
+		camera_pitch.rotation.x = clampf(camera_pitch.rotation.x - motion.screen_relative.y * mouse_sensitivity,
 			deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
 	elif event.is_action_pressed("grab"):
 		use_grab()
