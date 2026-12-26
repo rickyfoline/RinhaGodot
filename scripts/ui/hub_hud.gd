@@ -186,7 +186,7 @@ func _build_trackers() -> void:
 	_tutorial_bar.show_percentage = false
 	_tutorial_bar.custom_minimum_size = Vector2(0, 8)
 	_tutorial_text.get_parent().add_child(_tutorial_bar)
-	var skip := UiStyle.button("Pular tutorial", 150, 15)
+	var skip := UiStyle.button("Pular tutorial (Alt)", 190, 15)
 	skip.custom_minimum_size.y = 34
 	skip.focus_mode = Control.FOCUS_NONE  # Espaço pula no jogo, não aperta o botão.
 	skip.size_flags_horizontal = Control.SIZE_SHRINK_END
